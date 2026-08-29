@@ -1,69 +1,479 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+
+type Message = {
+  role: "user" | "assistant";
+  content: string;
+  source?: string;
+  category?: string;
+  confidence?: number;
+  escalated?: boolean;
+  isError?: boolean;
+};
 
 export default function Home() {
+  const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  function startNewChat() {
+    setMessages([]);
+    setMessage("");
+  }
+
+  async function sendMessage(text?: string) {
+    const userMessage = (text ?? message).trim();
+
+    if (!userMessage || loading) return;
+
+    setMessages((current) => [
+      ...current,
+      {
+        role: "user",
+        content: userMessage,
+      },
+    ]);
+
+    setMessage("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: userMessage,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Something went wrong");
+      }
+
+      setMessages((current) => [
+        ...current,
+        {
+          role: "assistant",
+          content: result.data.answer,
+          source: result.data.sources?.[0],
+          category: result.data.category,
+          confidence: result.data.confidence,
+          escalated: result.data.escalated,
+        },
+      ]);
+
+      const savedAnalytics = localStorage.getItem(
+        "support-analytics"
+      );
+
+      const analytics = savedAnalytics
+        ? JSON.parse(savedAnalytics)
+        : {
+          totalQuestions: 0,
+          answeredQuestions: 0,
+          escalations: 0,
+        };
+
+      analytics.totalQuestions += 1;
+
+      if (result.data.escalated) {
+        analytics.escalations += 1;
+      } else {
+        analytics.answeredQuestions += 1;
+      }
+
+      localStorage.setItem(
+        "support-analytics",
+        JSON.stringify(analytics)
+      );
+    } catch (error) {
+      console.error("Chat error:", error);
+
+      setMessages((current) => [
+        ...current,
+        {
+          role: "assistant",
+          content:
+            "We couldn't process your request right now. Please try again.",
+          isError: true,
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+
+  }
+
+  function retryLastMessage() {
+    const lastUserMessage = [...messages]
+      .reverse()
+      .find((item) => item.role === "user");
+
+    if (!lastUserMessage || loading) return;
+
+    setMessages((current) => {
+      const lastErrorIndex = current.findLastIndex(
+        (item) => item.role === "assistant" && item.isError
+      );
+
+      if (lastErrorIndex === -1) return current;
+
+      return current.slice(0, lastErrorIndex);
+    });
+
+    sendMessage(lastUserMessage.content);
+
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="min-h-screen bg-slate-950 text-white">
+      <div className="flex min-h-screen">
+
+        <aside className="hidden w-72 border-r border-slate-800 bg-slate-900/80 p-6 md:block">
+
+          <div className="mb-8">
+            <div className="mb-2 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-lg font-bold text-slate-950">
+                SC
+              </div>
+
+              <div>
+                <h1 className="font-bold">
+                  Support Copilot
+                </h1>
+
+                <p className="text-xs text-slate-500">
+                  AI Customer Support
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={startNewChat}
+            className="mb-6 w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            + New Chat
+          </button>
+
+          <nav className="space-y-2">
+
+            <button
+              onClick={() => {
+                window.location.href = "/";
+              }}
+              className="flex w-full items-center gap-3 rounded-xl bg-slate-800 px-4 py-3 text-left text-sm font-medium"
+            >
+              <span>💬</span>
+              AI Chat
+            </button>
+
+            <button
+              onClick={() => {
+                window.location.href = "/knowledge-base";
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            >
+              <span>📚</span>
+              Knowledge Base
+            </button>
+
+            <button
+              onClick={() => {
+                window.location.href = "/analytics";
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            >
+              <span>📊</span>
+              Analytics
+            </button>
+
+          </nav>
+
+          <div className="mt-10 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div className="mb-2 flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-green-400" />
+              <span className="text-xs font-medium text-green-400">
+                System Online
+              </span>
+            </div>
+
+            <p className="text-xs leading-5 text-slate-500">
+              Support Copilot is ready to answer customer questions.
+            </p>
+          </div>
+
+        </aside>
+
+        <section className="flex min-w-0 flex-1 flex-col">
+
+          <header className="flex items-center justify-between border-b border-slate-800 bg-slate-950/80 px-6 py-5">
+
+            <div>
+              <h2 className="text-lg font-semibold">
+                AI Customer Support
+              </h2>
+
+              <p className="mt-1 text-xs text-slate-500">
+                Intelligent support assistant
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-full border border-green-900/50 bg-green-950/30 px-3 py-1.5 text-xs text-green-400">
+              <span className="h-2 w-2 rounded-full bg-green-400" />
+              Online
+            </div>
+
+          </header>
+
+          <div className="flex flex-1 flex-col p-4 sm:p-6">
+
+            <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col">
+
+              {messages.length === 0 ? (
+
+                <div className="flex flex-1 flex-col items-center justify-center py-10">
+
+                  <div className="mb-10 max-w-2xl text-center">
+
+                    <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-700 bg-slate-900 text-2xl">
+                      ✨
+                    </div>
+
+                    <h3 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                      How can I help your customers?
+                    </h3>
+
+                    <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-400">
+                      Ask a customer support question and let the AI
+                      assistant find the most relevant answer from your
+                      knowledge base.
+                    </p>
+
+                  </div>
+
+                  <div className="grid w-full gap-3 sm:grid-cols-2">
+
+                    {[
+                      "What is your return policy?",
+                      "How can I track my order?",
+                      "How long does delivery take?",
+                      "How do I request a refund?",
+                    ].map((question) => (
+
+                      <button
+                        key={question}
+                        onClick={() => sendMessage(question)}
+                        disabled={loading}
+                        className="group rounded-2xl border border-slate-800 bg-slate-900/70 p-5 text-left transition hover:border-slate-600 hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <div className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">
+                          Suggested question
+                        </div>
+
+                        <div className="text-sm font-medium text-slate-200 group-hover:text-white">
+                          {question}
+                        </div>
+                      </button>
+
+                    ))}
+
+                  </div>
+
+                </div>
+
+              ) : (
+
+                <div className="flex-1 space-y-5 overflow-y-auto pb-6">
+
+                  {messages.map((item, index) => (
+
+                    <div
+                      key={index}
+                      className={`flex ${item.role === "user"
+                          ? "justify-end"
+                          : "justify-start"
+                        }`}
+                    >
+
+                      <div
+                        className={`max-w-[85%] rounded-2xl px-5 py-4 text-sm shadow-sm ${item.role === "user"
+                            ? "bg-white text-slate-950"
+                            : item.isError
+                              ? "border border-red-900 bg-red-950/30 text-red-200"
+                              : "border border-slate-800 bg-slate-900 text-slate-200"
+                          }`}
+                      >
+
+                        <div className="leading-6">
+                          {item.content}
+                        </div>
+
+                        {item.isError && (
+
+                          <button
+                            onClick={retryLastMessage}
+                            disabled={loading}
+                            className="mt-4 rounded-lg border border-red-800 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-900/40 disabled:opacity-50"
+                          >
+                            ↻ Try Again
+                          </button>
+
+                        )}
+
+                        {item.role === "assistant" &&
+                          !item.isError && (
+
+                            <div className="mt-4 border-t border-slate-800 pt-3">
+
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+
+                                <span>
+                                  AI Support
+                                </span>
+
+                                <span>•</span>
+
+                                <span>
+                                  Knowledge Base
+                                </span>
+
+                                {item.source && (
+                                  <>
+                                    <span>•</span>
+
+                                    <span>
+                                      Source: {item.source}
+                                    </span>
+                                  </>
+                                )}
+
+                                {item.category && (
+                                  <>
+                                    <span>•</span>
+
+                                    <span>
+                                      {item.category}
+                                    </span>
+                                  </>
+                                )}
+
+                                {typeof item.confidence ===
+                                  "number" && (
+                                    <>
+                                      <span>•</span>
+
+                                      <span>
+                                        Confidence:{" "}
+                                        {item.confidence}%
+                                      </span>
+                                    </>
+                                  )}
+
+                              </div>
+
+                              {item.escalated && (
+
+                                <div className="mt-3 rounded-lg border border-amber-900/50 bg-amber-950/20 px-3 py-2 text-xs text-amber-400">
+                                  ⚠ Human support escalation recommended
+                                </div>
+
+                              )}
+
+                            </div>
+
+                          )}
+
+                      </div>
+
+                    </div>
+
+                  ))}
+
+                  {loading && (
+
+                    <div className="flex justify-start">
+
+                      <div className="rounded-2xl border border-slate-800 bg-slate-900 px-5 py-4">
+
+                        <div className="flex items-center gap-2 text-sm text-slate-400">
+
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-slate-500" />
+
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-slate-500 [animation-delay:150ms]" />
+
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-slate-500 [animation-delay:300ms]" />
+
+                          <span className="ml-1">
+                            AI is thinking...
+                          </span>
+
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                  )}
+
+                </div>
+
+              )}
+
+              <div className="mt-4 rounded-2xl border border-slate-700 bg-slate-900 p-2 shadow-lg">
+
+                <div className="flex items-center gap-2">
+
+                  <input
+                    value={message}
+                    onChange={(e) =>
+                      setMessage(e.target.value)
+                    }
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey
+                      ) {
+                        e.preventDefault();
+                        sendMessage();
+                      }
+                    }}
+                    disabled={loading}
+                    placeholder="Ask a customer support question..."
+                    className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm outline-none placeholder:text-slate-500 disabled:opacity-50"
+                  />
+
+                  <button
+                    onClick={() => sendMessage()}
+                    disabled={
+                      loading || !message.trim()
+                    }
+                    className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {loading ? "..." : "Send"}
+                  </button>
+
+                </div>
+
+              </div>
+
+              <p className="mt-3 text-center text-xs text-slate-600">
+                AI-generated responses should be reviewed for accuracy.
+              </p>
+
+            </div>
+
+          </div>
+
+        </section>
+
+      </div>
+    </main>
+
   );
 }
