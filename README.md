@@ -1,31 +1,85 @@
 # AI Customer Support Copilot
 
-AI-powered customer support application built with Next.js, TypeScript, Tailwind CSS, Retrieval-Augmented Generation (RAG), and the OpenAI API.
+An e-commerce customer support application built with Next.js, TypeScript, and Tailwind CSS.
 
 ## Overview
 
-AI Customer Support Copilot is a practical Generative AI application designed to help customer support teams handle common customer queries.
+AI Customer Support Copilot is a customer support application designed for e-commerce businesses.
 
-The application retrieves relevant information from a structured knowledge base and uses an AI model to generate support responses.
+The application uses a structured knowledge base and intent-based keyword retrieval to identify the most relevant support information for a customer's question.
 
-It also provides confidence information and recommends human escalation when the system cannot confidently answer a customer query.
+The system provides:
+
+* Relevant support answers
+* Support category classification
+* Confidence scoring
+* Source information
+* Human escalation for low-confidence queries
+* Error handling and retry functionality
+
+The project is designed as an MVP demonstrating how a customer-support workflow can be structured for an e-commerce environment.
 
 ## Features
 
-* AI-powered customer support chat
-* Knowledge-base-driven responses
-* Retrieval-Augmented Generation (RAG)
-* Customer query classification
+* Customer support chat
+* E-commerce support knowledge base
+* Intent-based keyword retrieval
+* Support category classification
 * Confidence scoring
 * Human escalation
-* Source information
-* Loading and error states
+* Source tracking
+* Loading states
+* Error states
 * Retry functionality
 * New Chat functionality
 * Knowledge Base dashboard
 * Analytics dashboard
-* Responsive professional UI
-* Secure server-side API integration
+* Responsive UI
+* Server-side API architecture
+* Production deployment with Vercel
+
+## Current Supported Support Areas
+
+The current knowledge base covers core e-commerce support scenarios:
+
+* Returns
+* Order tracking
+* Delivery
+* Refunds
+* Human support escalation
+
+The knowledge base can be extended with additional support intents and business policies.
+
+## How It Works
+
+1. The customer enters a support question.
+2. The frontend sends the question to the `/api/chat` endpoint.
+3. The backend normalizes the customer query.
+4. The retrieval layer compares the query against knowledge-base keywords.
+5. Matching knowledge items are scored based on keyword and intent matches.
+6. The highest-scoring result is selected.
+7. A confidence score is calculated.
+8. If the confidence is below the configured threshold, the system recommends human escalation.
+9. Otherwise, the relevant knowledge-base answer is returned to the customer.
+10. The response includes the category, confidence score, and source information.
+
+## Architecture
+
+Customer
+↓
+Next.js Frontend
+↓
+Chat API
+↓
+Query Normalization
+↓
+Knowledge Retrieval
+↓
+Intent / Keyword Matching
+↓
+Confidence Scoring
+↓
+Answer or Human Escalation
 
 ## Tech Stack
 
@@ -39,28 +93,16 @@ It also provides confidence information and recommends human escalation when the
 ### Backend
 
 * Next.js API Routes
-* OpenAI API
-* Server-side API integration
+* TypeScript
+* Server-side request handling
 
-### AI
+### Support Intelligence
 
-* Generative AI
-* Large Language Models
-* Retrieval-Augmented Generation
-* Prompt Engineering
-* Knowledge Base Retrieval
-* Confidence-based escalation
-
-## Application Flow
-
-1. Customer enters a support question.
-2. The frontend sends the question to the backend API.
-3. The backend searches the knowledge base for relevant information.
-4. Relevant context is provided to the AI model.
-5. The AI generates a response using the retrieved context.
-6. The application displays the answer to the customer.
-7. Confidence and source information are shown when available.
-8. Low-confidence cases can be escalated to human support.
+* Knowledge-base retrieval
+* Keyword-based intent matching
+* Confidence scoring
+* Rule-based escalation
+* Source tracking
 
 ## Project Structure
 
@@ -94,15 +136,11 @@ docs/
 
 ## Getting Started
 
-Install dependencies:
+### Install Dependencies
 
 npm install
 
-Create a `.env.local` file in the project root and add your OpenAI API key:
-
-OPENAI_API_KEY=your_api_key_here
-
-Start the development server:
+### Start Development Server
 
 npm run dev
 
@@ -110,65 +148,111 @@ Open:
 
 http://localhost:3000
 
-## Environment Variables
-
-The application uses:
-
-OPENAI_API_KEY
-
-Do not commit `.env.local` or your API key to GitHub.
-
-## Production Build
-
-To create a production build:
-
-npm run build
-
-The project has been tested with a successful Next.js production build.
-
 ## API
 
 ### POST /api/chat
 
-The chat endpoint accepts a customer question and returns an AI-generated support response.
+The chat endpoint accepts a customer support question and returns the most relevant knowledge-base response.
 
-Request:
+Example request:
 
 {
 "message": "What is your return policy?"
 }
 
-The API processes the question using the knowledge base and AI model before returning the response.
+Example response structure:
 
-## Project Documentation
+{
+"success": true,
+"data": {
+"answer": "Eligible products can be returned within 30 days of delivery.",
+"sources": ["kb-001"],
+"category": "Returns",
+"confidence": 80,
+"escalated": false
+}
+}
 
-Additional product and technical documentation is available in the `docs` directory:
+## Confidence and Escalation
 
-* Product Requirements Document
-* Technical Requirements
-* API Specification
-* User Stories
-* AI Evaluation
-* Product Metrics
+The application uses a confidence threshold to determine whether a retrieved answer is reliable enough to return.
 
-## Future Improvements
+When confidence is below the configured threshold, the system does not provide a potentially unreliable answer.
 
-* Persistent conversation history
-* Authentication and role-based access
-* Real-time analytics
-* Vector database integration
-* Advanced RAG pipeline
-* Feedback and response rating system
-* Agent handoff workflow
-* Production deployment
-* Multi-language customer support
-* Automated evaluation pipeline
+Instead, it recommends escalation to a human support agent.
+
+This approach is designed to reduce unsupported responses and provide a safer fallback for uncertain customer queries.
+
+## Knowledge Base
+
+Knowledge items are stored in:
+
+data/knowledge-base.ts
+
+Each knowledge item contains:
+
+* ID
+* Category
+* Question
+* Answer
+* Keywords
+
+The knowledge base can be expanded by adding new support intents and their associated keywords and answers.
+
+## Analytics
+
+The application includes an analytics dashboard designed to provide visibility into customer-support interactions and system behavior.
+
+## Production Deployment
+
+The application is deployed using Vercel.
+
+The project can also be built locally using:
+
+npm run build
 
 ## Security
 
-API credentials are stored in environment variables and should never be committed to source control.
+Environment files and API credentials should not be committed to source control.
 
-The `.gitignore` configuration excludes environment files from the repository.
+The project uses `.gitignore` to prevent sensitive environment files from being committed.
+
+## Current Limitations
+
+This version is an MVP and currently uses structured knowledge-base retrieval rather than a full Large Language Model or vector-database RAG pipeline.
+
+Current limitations include:
+
+* Limited knowledge-base coverage
+* Keyword-based retrieval
+* No persistent conversation history
+* No authentication
+* No persistent customer/order database
+* No real-time order integration
+* No vector database
+* No generative LLM response layer
+
+These limitations are intentionally documented as areas for future product development.
+
+## Future Improvements
+
+* Large Language Model integration
+* Vector database integration
+* Semantic search
+* Advanced RAG pipeline
+* Persistent conversation history
+* Authentication and role-based access
+* Real customer/order data integration
+* Agent handoff workflow
+* Customer feedback and response rating
+* Multi-language support
+* Automated evaluation pipeline
+* Real-time analytics
+* Support ticket integration
+
+## Product Goal
+
+The long-term goal is to evolve the MVP into an AI-powered e-commerce customer support copilot capable of retrieving trusted business information, understanding customer intent, assisting support teams, and escalating complex cases to human agents.
 
 ## Author
 
