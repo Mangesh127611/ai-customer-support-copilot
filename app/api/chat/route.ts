@@ -5,6 +5,49 @@ const CONFIDENCE_THRESHOLD = 40;
 const MAX_REQUEST_BYTES = 16 * 1024;
 const MAX_MESSAGE_LENGTH = 2_000;
 
+async function readLimitedBody(
+    request: Request
+): Promise<{ text: string; tooLarge: boolean }> {
+    const contentLength = request.headers.get("content-length");
+    if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
+        return { text: "", tooLarge: true };
+    }
+
+    if (!request.body) {
+        return { text: "", tooLarge: false };
+    }
+
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            totalBytes += value.byteLength;
+            if (totalBytes > MAX_REQUEST_BYTES) {
+                await reader.cancel();
+                return { text: "", tooLarge: true };
+            }
+
+            chunks.push(value);
+        }
+    } finally {
+        reader.releaseLock();
+    }
+
+    const body = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+        body.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+
+    return { text: new TextDecoder().decode(body), tooLarge: false };
+}
+
 export async function POST(request: Request) {
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
         return NextResponse.json(
@@ -14,9 +57,9 @@ export async function POST(request: Request) {
     }
 
     try {
-        const rawBody = await request.text();
+        const { text: rawBody, tooLarge } = await readLimitedBody(request);
 
-        if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+        if (tooLarge) {
             return NextResponse.json(
                 { success: false, error: "Request body is too large" },
                 { status: 413 }
