@@ -17,8 +17,11 @@ const RATE_LIMIT_SCRIPT = [
 ].join("\n");
 
 function getClientAddress(request: Request): string | null {
-  // Vercel's trusted edge proxy supplies this header for incoming requests.
-  const forwardedFor = request.headers.get("x-forwarded-for");
+  // Prefer Vercel's platform header; it mirrors the client IP without relying
+  // on a potentially modified forwarded header from an upstream proxy.
+  const forwardedFor =
+    request.headers.get("x-vercel-forwarded-for") ??
+    request.headers.get("x-forwarded-for");
   const address = forwardedFor?.split(",")[0]?.trim();
   return address || null;
 }
