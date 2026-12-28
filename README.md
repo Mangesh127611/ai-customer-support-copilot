@@ -274,3 +274,10 @@ Mangesh Shinde
 ## License
 
 This project is intended as a portfolio and learning project.
+
+
+## Supabase multi-tenant foundation
+
+A Supabase schema migration is available at `supabase/migrations/202612280001_initial_multitenant_schema.sql`. It adds organization-scoped profiles, conversations, messages, knowledge documents, vector chunks, analytics events, Row Level Security policies, and tenant-scoped vector search.
+
+Follow [docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md) to apply the migration and configure Preview environment variables. The migration is additive and does not remove existing sample records. Authentication UI and application-level Supabase wiring are separate follow-up milestones; do not treat the schema alone as a completed login or RAG implementation.
