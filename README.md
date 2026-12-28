@@ -213,9 +213,22 @@ npm run build
 
 ## Security
 
-Environment files and API credentials should not be committed to source control.
+Environment files and API credentials should not be committed to source control. The project uses `.gitignore` to prevent sensitive environment files from being committed.
 
-The project uses `.gitignore` to prevent sensitive environment files from being committed.
+### Chat API rate limiting
+
+The chat endpoint enforces an atomic Redis-backed fixed-window limit of 20 requests per client IP per 60 seconds. The counter is stored in Upstash Redis, so limits are shared across serverless function instances rather than relying on process memory. Client IP addresses are SHA-256 hashed before being used as Redis keys.
+
+Configure these server-side environment variables in Vercel (Production, Preview, and Development as appropriate):
+
+* `UPSTASH_REDIS_REST_URL`
+* `UPSTASH_REDIS_REST_TOKEN`
+
+Use the values from an Upstash Redis database's REST connection details. Never expose the token in client-side variables (for example, `NEXT_PUBLIC_*`) or commit real credentials. A template is provided in `.env.example`.
+
+In production, the chat endpoint returns `503 Service Unavailable` if Redis credentials are missing or the rate-limit service cannot be reached. This is intentional fail-closed behavior: the endpoint does not silently run without its configured abuse protection. In local development, rate limiting is skipped when credentials are absent.
+
+The limit is a basic per-IP abuse control, not a substitute for authentication, tenant-level quotas, bot protection, or a full security review.
 
 ## Current Limitations
 
