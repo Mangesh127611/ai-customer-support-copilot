@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { retrieveKnowledge } from "@/lib/retrieval";
+import { checkChatRateLimit } from "@/lib/rate-limit";
 
 const CONFIDENCE_THRESHOLD = 40;
 const MAX_REQUEST_BYTES = 16 * 1024;
@@ -49,6 +50,24 @@ async function readLimitedBody(
 }
 
 export async function POST(request: Request) {
+    const rateLimit = await checkChatRateLimit(request);
+    if (!rateLimit.allowed) {
+        if ("retryAfter" in rateLimit) {
+            return NextResponse.json(
+                { success: false, error: "Too many requests. Please try again shortly." },
+                {
+                    status: 429,
+                    headers: { "Retry-After": String(rateLimit.retryAfter) },
+                }
+            );
+        }
+
+        return NextResponse.json(
+            { success: false, error: "Chat service is temporarily unavailable." },
+            { status: 503, headers: { "Retry-After": "30" } }
+        );
+    }
+
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
         return NextResponse.json(
             { success: false, error: "Content-Type must be application/json" },
