@@ -267,12 +267,12 @@ as $$
     chunk.document_id,
     chunk.content,
     chunk.metadata,
-    1 - (chunk.embedding <=> query_embedding) as similarity
+    1 - (chunk.embedding OPERATOR(extensions.<=>) query_embedding) as similarity
   from public.kb_chunks chunk
   where chunk.organization_id = (select public.current_organization_id())
     and chunk.embedding is not null
-    and (1 - (chunk.embedding <=> query_embedding)) >= min_similarity
-  order by chunk.embedding <=> query_embedding
+    and (1 - (chunk.embedding OPERATOR(extensions.<=>) query_embedding)) >= min_similarity
+  order by chunk.embedding OPERATOR(extensions.<=>) query_embedding
   limit least(greatest(match_count, 1), 20);
 $$;
 
