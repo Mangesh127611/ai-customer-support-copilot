@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function POST(request: Request) {
+  try {
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return NextResponse.json({ success: false, error: "Content-Type must be application/json." }, { status: 415 });
+    }
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "A JSON object is required." }, { status: 400 });
+    }
+    const input = body as { messageId?: unknown; rating?: unknown };
+    if (typeof input.messageId !== "string" || !UUID_PATTERN.test(input.messageId) ||
+        (input.rating !== "helpful" && input.rating !== "not_helpful")) {
+      return NextResponse.json({ success: false, error: "A valid message ID and feedback rating are required." }, { status: 400 });
+    }
+
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles").select("organization_id").eq("id", user.id).single();
+    if (profileError || !profile?.organization_id) {
+      return NextResponse.json({ success: false, error: "Workspace profile is unavailable." }, { status: 403 });
+    }
+
+    const { data: message, error: messageError } = await supabase
+      .from("messages")
+      .select("id,conversation_id")
+      .eq("id", input.messageId)
+      .eq("organization_id", profile.organization_id)
+      .eq("sender", "assistant")
+      .single();
+    if (messageError || !message) {
+      return NextResponse.json({ success: false, error: "Assistant response not found." }, { status: 404 });
+    }
+
+    const { error } = await supabase.from("analytics_events").insert({
+      organization_id: profile.organization_id,
+      conversation_id: message.conversation_id,
+      event_type: "response_feedback",
+      metadata: { message_id: message.id, rating: input.rating },
+    });
+    if (error) {
+      console.error("Response feedback save failed:", error);
+      return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Feedback API failed:", error);
+    return NextResponse.json({ success: false, error: "Unable to save feedback." }, { status: 400 });
+  }
+}
