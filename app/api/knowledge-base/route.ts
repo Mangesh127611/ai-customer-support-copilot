@@ -77,6 +77,7 @@ export async function GET() {
   const { count: pendingEmbeddings, error: pendingError } = await workspace.supabase
     .from("kb_chunks")
     .select("id", { count: "exact", head: true })
+    .eq("organization_id", workspace.organizationId)
     .is("embedding", null);
 
   if (pendingError) {
@@ -242,7 +243,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Content was indexed, but status could not be updated." }, { status: 503 });
     }
 
-    return NextResponse.json({ success: true, data: readyDocument }, { status: 201 });
+    return NextResponse.json({
+      success: true,
+      data: { ...readyDocument, semanticIndexed: Boolean(embeddings) },
+    }, { status: 201 });
   } catch (error) {
     console.error("Knowledge base create failed:", error);
     return NextResponse.json({ success: false, error: "Invalid request or unable to save document." }, { status: 400 });
