@@ -1,12 +1,12 @@
 # AI Customer Support Copilot
 
-An e-commerce customer support application built with Next.js, TypeScript, and Tailwind CSS.
+A multi-tenant AI customer-support workspace built with Next.js, TypeScript, Tailwind CSS, and Supabase. It is designed for service businesses and support teams; workspace owners add their own approved support content.
 
 ## Overview
 
 AI Customer Support Copilot is a customer support application designed for e-commerce businesses.
 
-The application uses a structured knowledge base and intent-based keyword retrieval to identify the most relevant support information for a customer's question.
+The application uses authenticated workspaces, tenant-scoped Postgres data, editable text knowledge documents, full-text retrieval, and optional OpenAI response generation grounded in the retrieved workspace content.
 
 The system provides:
 
@@ -32,10 +32,19 @@ The project is designed as an MVP demonstrating how a customer-support workflow 
 * Error states
 * Retry functionality
 * New Chat functionality
+* Authenticated signup, login, and sign out
+* Workspace-level data isolation with Supabase RLS
+* Tenant-scoped conversation and message persistence
+* Tenant-scoped pasted-text and private .txt knowledge ingestion, chunking, and full-text search
+* Owner/admin knowledge document deletion
+* Optional grounded OpenAI response generation
+* Database-backed workspace analytics and response helpfulness feedback
 * Knowledge Base dashboard
 * Analytics dashboard
 * Responsive UI
 * Server-side API architecture
+* Supabase Auth, Postgres, and Row Level Security
+* Optional OpenAI chat completions
 * Production deployment with Vercel
 
 ## Current Supported Support Areas
@@ -52,16 +61,13 @@ The knowledge base can be extended with additional support intents and business 
 
 ## How It Works
 
-1. The customer enters a support question.
-2. The frontend sends the question to the `/api/chat` endpoint.
-3. The backend normalizes the customer query.
-4. The retrieval layer compares the query against knowledge-base keywords.
-5. Matching knowledge items are scored based on keyword and intent matches.
-6. The highest-scoring result is selected.
-7. A confidence score is calculated.
-8. If the confidence is below the configured threshold, the system recommends human escalation.
-9. Otherwise, the relevant knowledge-base answer is returned to the customer.
-10. The response includes the category, confidence score, and source information.
+1. A signed-in team member enters a support question.
+2. The chat API resolves the user and workspace from the server-side Supabase session.
+3. The question and response are stored against that workspace.
+4. The API searches only that workspace's approved knowledge chunks.
+5. If `OPENAI_API_KEY` is configured and workspace content matches, OpenAI generates a grounded response; otherwise a safe text/static fallback is used.
+6. Low-confidence or unmatched questions are recommended for human escalation.
+7. Source labels, confidence, escalation state, and analytics events are persisted.
 
 ## Architecture
 
@@ -185,19 +191,11 @@ This approach is designed to reduce unsupported responses and provide a safer fa
 
 ## Knowledge Base
 
-Knowledge items are stored in:
+Signed-in workspace members can paste content or upload private plain-text `.txt` files up to 100 KB from the Knowledge Base screen. The API validates and chunks content, saves document metadata and indexed chunks in Supabase, and stores uploaded files in a private tenant-scoped Storage bucket. Owners and admins can delete documents. Reads and writes are scoped to the authenticated workspace through RLS and server-derived organization IDs. PDF/office-file extraction is not yet implemented.
 
-data/knowledge-base.ts
+## Environment configuration
 
-Each knowledge item contains:
-
-* ID
-* Category
-* Question
-* Answer
-* Keywords
-
-The knowledge base can be expanded by adding new support intents and their associated keywords and answers.
+The app requires the public Supabase project URL and publishable/anon key for authentication. Configure `OPENAI_API_KEY` on the server to enable grounded generative answers. Without it, the chat uses its safe fallback retrieval path. Never expose secret keys through `NEXT_PUBLIC_*` variables.
 
 ## Analytics
 
@@ -232,29 +230,21 @@ The limit is a basic per-IP abuse control, not a substitute for authentication, 
 
 ## Current Limitations
 
-This version is an MVP and currently uses structured knowledge-base retrieval rather than a full Large Language Model or vector-database RAG pipeline.
-
-Current limitations include:
-
-* Limited knowledge-base coverage
-* Keyword-based retrieval
-* No persistent conversation history
-* No authentication
-* No persistent customer/order database
-* No real-time order integration
-* No vector database
-* No generative LLM response layer
+* Knowledge ingestion supports pasted text and .txt uploads; PDF and office-file extraction are not implemented.
+* Retrieval uses Postgres full-text search; vector embeddings and semantic retrieval are not wired into the live chat path yet.
+* Generative responses require a configured server-side OpenAI key and matching workspace knowledge.
+* Customer/order APIs, external CRM/helpdesk integrations, and live agent handoff are not implemented.
+* Cross-tenant isolation still needs verification with two independently confirmed user accounts; RLS being enabled alone is not proof of complete isolation.
+* Production rollout remains gated on security review, integration testing, and explicit release approval.
 
 These limitations are intentionally documented as areas for future product development.
 
 ## Future Improvements
 
-* Large Language Model integration
-* Vector database integration
-* Semantic search
-* Advanced RAG pipeline
-* Persistent conversation history
-* Authentication and role-based access
+* PDF and office-file ingestion with private object storage
+* Vector embeddings and semantic retrieval
+* Hybrid search and RAG evaluation
+* Role-based team management and invitation flows
 * Real customer/order data integration
 * Agent handoff workflow
 * Customer feedback and response rating
