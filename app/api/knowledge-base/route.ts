@@ -1,0 +1,173 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_TITLE_LENGTH = 180;
+const MAX_CONTENT_LENGTH = 100_000;
+const MAX_CHUNK_LENGTH = 8_000;
+const MAX_CHUNKS = 20;
+
+function splitIntoChunks(content: string): string[] {
+  const paragraphs = content.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
+  const chunks: string[] = [];
+  let current = "";
+
+  for (const paragraph of paragraphs) {
+    if (paragraph.length > MAX_CHUNK_LENGTH) {
+      if (current) {
+        chunks.push(current);
+        current = "";
+      }
+      for (let offset = 0; offset < paragraph.length; offset += MAX_CHUNK_LENGTH) {
+        chunks.push(paragraph.slice(offset, offset + MAX_CHUNK_LENGTH));
+      }
+      continue;
+    }
+
+    if (current && current.length + paragraph.length + 2 > MAX_CHUNK_LENGTH) {
+      chunks.push(current);
+      current = paragraph;
+    } else {
+      current = current ? current + "\n\n" + paragraph : paragraph;
+    }
+  }
+
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+async function getWorkspace() {
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return { error: "Authentication required.", status: 401 as const };
+
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("organization_id")
+    .eq("id", user.id)
+    .single();
+
+  if (error || !profile?.organization_id) {
+    return { error: "Workspace profile is unavailable.", status: 403 as const };
+  }
+  return { supabase, user, organizationId: profile.organization_id };
+}
+
+export async function GET() {
+  const workspace = await getWorkspace();
+  if ("error" in workspace) {
+    return NextResponse.json({ success: false, error: workspace.error }, { status: workspace.status });
+  }
+
+  const { data, error } = await workspace.supabase
+    .from("kb_documents")
+    .select("id,title,mime_type,status,created_at,error_message")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    console.error("Knowledge base list failed:", error);
+    return NextResponse.json({ success: false, error: "Could not load knowledge documents." }, { status: 503 });
+  }
+  return NextResponse.json({ success: true, data });
+}
+
+export async function POST(request: Request) {
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.includes("application/json")) {
+    return NextResponse.json({ success: false, error: "Content-Type must be application/json." }, { status: 415 });
+  }
+
+  const workspace = await getWorkspace();
+  if ("error" in workspace) {
+    return NextResponse.json({ success: false, error: workspace.error }, { status: workspace.status });
+  }
+
+  try {
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "A JSON object is required." }, { status: 400 });
+    }
+    const input = body as { title?: unknown; content?: unknown };
+    if (typeof input.title !== "string" || typeof input.content !== "string") {
+      return NextResponse.json({ success: false, error: "Title and content are required." }, { status: 400 });
+    }
+
+    const title = input.title.trim();
+    const content = input.content.replace(/\r\n/g, "\n").trim();
+    if (!title || title.length > MAX_TITLE_LENGTH) {
+      return NextResponse.json({ success: false, error: `Title must be 1–${MAX_TITLE_LENGTH} characters.` }, { status: 400 });
+    }
+    if (!content || content.length > MAX_CONTENT_LENGTH) {
+      return NextResponse.json({ success: false, error: `Content must be 1–${MAX_CONTENT_LENGTH} characters.` }, { status: 400 });
+    }
+
+    const chunks = splitIntoChunks(content);
+    if (!chunks.length || chunks.length > MAX_CHUNKS) {
+      return NextResponse.json({ success: false, error: `Document is too large after splitting (maximum ${MAX_CHUNKS} sections).` }, { status: 413 });
+    }
+
+    const { data: document, error: documentError } = await workspace.supabase
+      .from("kb_documents")
+      .insert({
+        organization_id: workspace.organizationId,
+        uploaded_by: workspace.user.id,
+        title,
+        storage_path: "inline://pending",
+        mime_type: "text/plain",
+        status: "queued",
+      })
+      .select("id,title,mime_type,status,created_at")
+      .single();
+
+    if (documentError || !document) {
+      console.error("Knowledge document creation failed:", documentError);
+      return NextResponse.json({ success: false, error: "Could not create this knowledge document." }, { status: 503 });
+    }
+
+    const { error: locatorError } = await workspace.supabase
+      .from("kb_documents")
+      .update({ storage_path: `inline://${document.id}` })
+      .eq("id", document.id);
+    if (locatorError) {
+      console.error("Knowledge document locator update failed:", locatorError);
+      await workspace.supabase.from("kb_documents").update({ status: "failed", error_message: "Document setup failed." }).eq("id", document.id);
+      return NextResponse.json({ success: false, error: "Could not prepare this document." }, { status: 503 });
+    }
+
+    const rows = chunks.map((chunk, index) => ({
+      organization_id: workspace.organizationId,
+      document_id: document.id,
+      content: chunk,
+      metadata: { title, chunk_index: index + 1, chunk_count: chunks.length },
+    }));
+    const { error: chunkError } = await workspace.supabase.from("kb_chunks").insert(rows);
+
+    if (chunkError) {
+      console.error("Knowledge chunk insertion failed:", chunkError);
+      await workspace.supabase.from("kb_documents")
+        .update({ status: "failed", error_message: "Content indexing failed. Please retry with a shorter document." })
+        .eq("id", document.id);
+      return NextResponse.json({ success: false, error: "The document was saved but its content could not be indexed." }, { status: 503 });
+    }
+
+    const { data: readyDocument, error: readyError } = await workspace.supabase
+      .from("kb_documents")
+      .update({ status: "ready", error_message: null })
+      .eq("id", document.id)
+      .select("id,title,mime_type,status,created_at")
+      .single();
+
+    if (readyError || !readyDocument) {
+      console.error("Knowledge document status update failed:", readyError);
+      return NextResponse.json({ success: false, error: "Content was indexed, but status could not be updated." }, { status: 503 });
+    }
+
+    return NextResponse.json({ success: true, data: readyDocument }, { status: 201 });
+  } catch (error) {
+    console.error("Knowledge base create failed:", error);
+    return NextResponse.json({ success: false, error: "Invalid request or unable to save document." }, { status: 400 });
+  }
+}
