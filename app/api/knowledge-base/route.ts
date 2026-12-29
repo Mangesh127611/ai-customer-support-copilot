@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const MAX_REQUEST_BYTES = 120 * 1024;
 const MAX_TITLE_LENGTH = 180;
 const MAX_CONTENT_LENGTH = 100_000;
 const MAX_CHUNK_LENGTH = 8_000;
@@ -86,7 +87,20 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body: unknown = await request.json();
+    const contentLength = request.headers.get("content-length");
+    if (contentLength && /^\\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
+    }
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ success: false, error: "Request body must be valid JSON." }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ success: false, error: "A JSON object is required." }, { status: 400 });
     }
