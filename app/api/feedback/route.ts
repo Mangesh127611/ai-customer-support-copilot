@@ -56,17 +56,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
     }
 
-    const write = existingFeedback
-      ? await supabase.from("analytics_events").update({ metadata: feedbackMetadata }).eq("id", existingFeedback.id)
-      : await supabase.from("analytics_events").insert({
-          organization_id: profile.organization_id,
-          conversation_id: message.conversation_id,
-          event_type: "response_feedback",
-          metadata: feedbackMetadata,
-        });
-    if (write.error) {
-      console.error("Response feedback save failed:", write.error);
-      return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
+    if (!existingFeedback) {
+      const { error } = await supabase.from("analytics_events").insert({
+        organization_id: profile.organization_id,
+        conversation_id: message.conversation_id,
+        event_type: "response_feedback",
+        metadata: feedbackMetadata,
+      });
+      if (error) {
+        console.error("Response feedback save failed:", error);
+        return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
+      }
     }
 
     return NextResponse.json({ success: true });
