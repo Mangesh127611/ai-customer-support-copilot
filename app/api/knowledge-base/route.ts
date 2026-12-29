@@ -185,3 +185,40 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: "Invalid request or unable to save document." }, { status: 400 });
   }
 }
+
+
+export async function DELETE(request: Request) {
+  const workspace = await getWorkspace();
+  if ("error" in workspace) {
+    return NextResponse.json({ success: false, error: workspace.error }, { status: workspace.status });
+  }
+
+  const id = new URL(request.url).searchParams.get("id");
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!id || !uuidPattern.test(id)) {
+    return NextResponse.json({ success: false, error: "A valid document ID is required." }, { status: 400 });
+  }
+
+  const { data: profile, error: profileError } = await workspace.supabase
+    .from("profiles").select("role").eq("id", workspace.user.id).single();
+  if (profileError || !profile || !["owner", "admin"].includes(profile.role)) {
+    return NextResponse.json({ success: false, error: "Only workspace owners and admins can delete knowledge documents." }, { status: 403 });
+  }
+
+  const { data, error } = await workspace.supabase
+    .from("kb_documents")
+    .delete()
+    .eq("id", id)
+    .eq("organization_id", workspace.organizationId)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("Knowledge document deletion failed:", error);
+    return NextResponse.json({ success: false, error: "Could not delete this document." }, { status: 503 });
+  }
+  if (!data) {
+    return NextResponse.json({ success: false, error: "Document not found." }, { status: 404 });
+  }
+  return NextResponse.json({ success: true, data: { id: data.id } });
+}
