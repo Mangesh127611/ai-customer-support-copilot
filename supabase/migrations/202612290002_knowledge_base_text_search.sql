@@ -22,3 +22,39 @@ using (
       and p.role in ('owner', 'admin')
   )
 );
+
+-- Private text-file bucket. Paths are organization_id/user_id/file-name.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('workspace-knowledge', 'workspace-knowledge', false, 102400, array['text/plain'])
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+create policy "workspace members can read their knowledge files"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'workspace-knowledge'
+  and (storage.foldername(name))[1] = (select public.current_organization_id())::text
+);
+
+create policy "workspace members can upload their knowledge files"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'workspace-knowledge'
+  and (storage.foldername(name))[1] = (select public.current_organization_id())::text
+  and (storage.foldername(name))[2] = (select auth.uid())::text
+);
+
+create policy "workspace admins can delete knowledge files"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'workspace-knowledge'
+  and (storage.foldername(name))[1] = (select public.current_organization_id())::text
+  and exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid())
+      and p.organization_id = (select public.current_organization_id())
+      and p.role in ('owner', 'admin')
+  )
+);
