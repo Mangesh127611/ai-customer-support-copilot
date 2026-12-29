@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import SignOutButton from "@/app/sign-out-button";
+
+type HistoryConversation = {
+  id: string;
+  status: string;
+  created_at: string;
+  messages: Array<{ id: string; sender: string; content: string; sources: string[] | null; confidence: number | null }>;
+};
 
 type Message = {
   role: "user" | "assistant";
@@ -18,6 +25,51 @@ export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistoryConversation[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const response = await fetch("/api/conversations", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Could not load history.");
+      setHistory(result.data);
+      return result.data as HistoryConversation[];
+    } catch (error) {
+      console.error("Conversation history error:", error);
+      return [];
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const items = await loadHistory();
+      if (!active || !items.length) return;
+      const latest = items[0];
+      setConversationId(latest.id);
+      setMessages(latest.messages.map((item) => ({
+        role: item.sender === "assistant" ? "assistant" : "user",
+        content: item.content,
+        source: Array.isArray(item.sources) ? item.sources[0] : undefined,
+        confidence: item.confidence ?? undefined,
+      })));
+    })();
+    return () => { active = false; };
+  }, [loadHistory]);
+
+  function openConversation(item: HistoryConversation) {
+    if (loading) return;
+    setConversationId(item.id);
+    setMessages(item.messages.map((message) => ({
+      role: message.sender === "assistant" ? "assistant" : "user",
+      content: message.content,
+      source: Array.isArray(message.sources) ? message.sources[0] : undefined,
+      confidence: message.confidence ?? undefined,
+    })));
+  }
 
   function startNewChat() {
     setMessages([]);
@@ -75,30 +127,7 @@ export default function Home() {
         },
       ]);
 
-      const savedAnalytics = localStorage.getItem(
-        "support-analytics"
-      );
-
-      const analytics = savedAnalytics
-        ? JSON.parse(savedAnalytics)
-        : {
-          totalQuestions: 0,
-          answeredQuestions: 0,
-          escalations: 0,
-        };
-
-      analytics.totalQuestions += 1;
-
-      if (result.data.escalated) {
-        analytics.escalations += 1;
-      } else {
-        analytics.answeredQuestions += 1;
-      }
-
-      localStorage.setItem(
-        "support-analytics",
-        JSON.stringify(analytics)
-      );
+      void loadHistory();
     } catch (error) {
       console.error("Chat error:", error);
 
@@ -207,6 +236,24 @@ export default function Home() {
             <SignOutButton />
           </div>
 
+          <div className="mt-8">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Recent chats</h2>
+              <button onClick={() => void loadHistory()} className="text-xs text-slate-500 hover:text-white">Refresh</button>
+            </div>
+            {historyLoading ? <p className="text-xs text-slate-500">Loading...</p> :
+              history.length === 0 ? <p className="text-xs text-slate-500">No saved chats yet.</p> :
+              <div className="max-h-64 space-y-1 overflow-y-auto">
+                {history.map((item) => (
+                  <button key={item.id} onClick={() => openConversation(item)}
+                    className={`w-full rounded-lg px-3 py-2 text-left text-xs transition hover:bg-slate-800 ${conversationId === item.id ? "bg-slate-800 text-white" : "text-slate-400"}`}>
+                    <span className="block truncate">{item.messages.at(-1)?.content ?? "New conversation"}</span>
+                    <span className="mt-1 block text-[10px] text-slate-600">{new Date(item.created_at).toLocaleDateString()} · {item.status}</span>
+                  </button>
+                ))}
+              </div>}
+          </div>
+
           <div className="mt-10 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
             <div className="mb-2 flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-green-400" />
@@ -272,10 +319,10 @@ export default function Home() {
                   <div className="grid w-full gap-3 sm:grid-cols-2">
 
                     {[
-                      "What is your return policy?",
-                      "How can I track my order?",
-                      "How long does delivery take?",
-                      "How do I request a refund?",
+                      "How do I reset my password?",
+                      "How do I get started with the service?",
+                      "What should I do if a feature is not working?",
+                      "How can I contact a human support agent?",
                     ].map((question) => (
 
                       <button
