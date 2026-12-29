@@ -1,10 +1,10 @@
 # AI Customer Support Copilot
 
-A multi-tenant AI customer-support workspace built with Next.js, TypeScript, Tailwind CSS, and Supabase. It is designed for service businesses and support teams; workspace owners add their own approved support content.
+A multi-tenant AI customer-support workspace built with Next.js, TypeScript, Tailwind CSS, and Supabase. It is designed for service businesses, SaaS teams, agencies, and support operations; each workspace owner adds approved business-specific support content.
 
 ## Overview
 
-AI Customer Support Copilot is a customer support application designed for e-commerce businesses.
+AI Customer Support Copilot is a configurable customer-support service for businesses that assist customers with services, subscriptions, appointments, onboarding, billing, account access, and general enquiries. It does not assume a physical-product catalogue or a specific industry.
 
 The application uses authenticated workspaces, tenant-scoped Postgres data, editable text knowledge documents, full-text retrieval, and optional OpenAI response generation grounded in the retrieved workspace content.
 
@@ -17,12 +17,12 @@ The system provides:
 * Human escalation for low-confidence queries
 * Error handling and retry functionality
 
-The project is designed as an MVP demonstrating how a customer-support workflow can be structured for an e-commerce environment.
+The project is an extensible MVP demonstrating a secure, tenant-aware customer-support workflow that can be configured for different service businesses.
 
 ## Features
 
 * Customer support chat
-* E-commerce support knowledge base
+* Business-specific support knowledge base
 * Intent-based keyword retrieval
 * Support category classification
 * Confidence scoring
@@ -49,7 +49,7 @@ The project is designed as an MVP demonstrating how a customer-support workflow 
 
 ## Current Supported Support Areas
 
-The current knowledge base covers core e-commerce support scenarios:
+The starter knowledge base demonstrates common support scenarios that workspace owners can replace with their own approved policies:
 
 * Returns
 * Order tracking
@@ -255,7 +255,7 @@ These limitations are intentionally documented as areas for future product devel
 
 ## Product Goal
 
-The long-term goal is to evolve the MVP into an AI-powered e-commerce customer support copilot capable of retrieving trusted business information, understanding customer intent, assisting support teams, and escalating complex cases to human agents.
+The long-term goal is to evolve the MVP into an AI-powered customer-support copilot for service businesses, capable of retrieving trusted workspace information, understanding customer intent, assisting support teams, and escalating complex cases to human agents.
 
 ## Author
 
