@@ -31,6 +31,7 @@ export default function Home() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryConversation[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [feedbackSavingFor, setFeedbackSavingFor] = useState<string | null>(null);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -156,6 +157,8 @@ export default function Home() {
   }
 
   async function sendFeedback(messageId: string, rating: "helpful" | "not_helpful") {
+    if (feedbackSavingFor === messageId) return;
+    setFeedbackSavingFor(messageId);
     try {
       const response = await fetch("/api/feedback", {
         method: "POST",
@@ -168,6 +171,8 @@ export default function Home() {
       setMessages((current) => current.map((item) => item.id === messageId ? { ...item, feedback: storedRating } : item));
     } catch (error) {
       console.error("Feedback error:", error);
+    } finally {
+      setFeedbackSavingFor(null);
     }
   }
 
@@ -464,13 +469,13 @@ export default function Home() {
                               {item.id && (
                                 <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
                                   <span>Was this helpful?</span>
-                                  <button onClick={() => void sendFeedback(item.id!, "helpful")} disabled={!!item.feedback}
+                                  <button onClick={() => void sendFeedback(item.id!, "helpful")} disabled={feedbackSavingFor === item.id}
                                     aria-label="This answer was helpful"
                                     className={`rounded-md border px-2 py-1 transition disabled:cursor-default ${item.feedback === "helpful" ? "border-emerald-700 text-emerald-300" : "border-slate-700 hover:text-white"}`}>👍</button>
-                                  <button onClick={() => void sendFeedback(item.id!, "not_helpful")} disabled={!!item.feedback}
+                                  <button onClick={() => void sendFeedback(item.id!, "not_helpful")} disabled={feedbackSavingFor === item.id}
                                     aria-label="This answer was not helpful"
                                     className={`rounded-md border px-2 py-1 transition disabled:cursor-default ${item.feedback === "not_helpful" ? "border-amber-700 text-amber-300" : "border-slate-700 hover:text-white"}`}>👎</button>
-                                  {item.feedback && <span>Thanks for your feedback.</span>}
+                                  {item.feedback && <span>{feedbackSavingFor === item.id ? "Saving..." : "Feedback saved — you can change your rating."}</span>}
                                 </div>
                               )}
 
