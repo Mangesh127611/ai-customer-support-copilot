@@ -11,8 +11,10 @@ type HistoryConversation = {
 };
 
 type Message = {
+  id?: string;
   role: "user" | "assistant";
   content: string;
+  feedback?: "helpful" | "not_helpful";
   source?: string;
   category?: string;
   confidence?: number;
@@ -51,6 +53,7 @@ export default function Home() {
       const latest = items[0];
       setConversationId(latest.id);
       setMessages(latest.messages.map((item) => ({
+        id: item.id,
         role: item.sender === "assistant" ? "assistant" as const : "user" as const,
         content: item.content,
         source: Array.isArray(item.sources) ? item.sources[0] : undefined,
@@ -64,6 +67,7 @@ export default function Home() {
     if (loading) return;
     setConversationId(item.id);
     setMessages(item.messages.map((message) => ({
+      id: message.id,
       role: message.sender === "assistant" ? "assistant" as const : "user" as const,
       content: message.content,
       source: Array.isArray(message.sources) ? message.sources[0] : undefined,
@@ -118,6 +122,7 @@ export default function Home() {
       setMessages((current) => [
         ...current,
         {
+          id: result.data.messageId,
           role: "assistant",
           content: result.data.answer,
           source: result.data.sources?.[0],
@@ -144,6 +149,21 @@ export default function Home() {
       setLoading(false);
     }
 
+  }
+
+  async function sendFeedback(messageId: string, rating: "helpful" | "not_helpful") {
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId, rating }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Could not save feedback.");
+      setMessages((current) => current.map((item) => item.id === messageId ? { ...item, feedback: rating } : item));
+    } catch (error) {
+      console.error("Feedback error:", error);
+    }
   }
 
   function retryLastMessage() {
@@ -435,6 +455,19 @@ export default function Home() {
                                   )}
 
                               </div>
+
+                              {item.id && (
+                                <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                                  <span>Was this helpful?</span>
+                                  <button onClick={() => void sendFeedback(item.id!, "helpful")} disabled={!!item.feedback}
+                                    aria-label="This answer was helpful"
+                                    className={`rounded-md border px-2 py-1 transition disabled:cursor-default ${item.feedback === "helpful" ? "border-emerald-700 text-emerald-300" : "border-slate-700 hover:text-white"}`}>👍</button>
+                                  <button onClick={() => void sendFeedback(item.id!, "not_helpful")} disabled={!!item.feedback}
+                                    aria-label="This answer was not helpful"
+                                    className={`rounded-md border px-2 py-1 transition disabled:cursor-default ${item.feedback === "not_helpful" ? "border-amber-700 text-amber-300" : "border-slate-700 hover:text-white"}`}>👎</button>
+                                  {item.feedback && <span>Thanks for your feedback.</span>}
+                                </div>
+                              )}
 
                               {item.escalated && (
 
