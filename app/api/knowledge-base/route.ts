@@ -155,7 +155,7 @@ export async function POST(request: Request) {
       const boundedRequest = new Request(request.url, {
         method: "POST",
         headers: request.headers,
-        body: requestBody,
+        body: requestBody as unknown as BodyInit,
       });
       const form = await boundedRequest.formData();
       titleValue = form.get("title");
