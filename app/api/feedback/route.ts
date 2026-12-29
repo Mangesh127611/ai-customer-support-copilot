@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const feedbackMetadata = { message_id: message.id, user_id: user.id, rating: input.rating };
     const { data: existingFeedback, error: lookupError } = await supabase
       .from("analytics_events")
-      .select("id")
+      .select("id,metadata")
       .eq("organization_id", profile.organization_id)
       .eq("event_type", "response_feedback")
       .contains("metadata", { message_id: message.id, user_id: user.id })
@@ -69,7 +69,11 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ success: true });
+    const storedRating = existingFeedback && typeof existingFeedback.metadata === "object" &&
+      existingFeedback.metadata !== null && "rating" in existingFeedback.metadata
+      ? existingFeedback.metadata.rating
+      : input.rating;
+    return NextResponse.json({ success: true, data: { rating: storedRating } });
   } catch (error) {
     console.error("Feedback API failed:", error);
     return NextResponse.json({ success: false, error: "Unable to save feedback." }, { status: 400 });
