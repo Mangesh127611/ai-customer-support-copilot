@@ -23,7 +23,7 @@ The project is an evolving multi-tenant AI support workspace. Each organization 
 
 * Customer support chat
 * Organization-managed support knowledge base
-* Intent-based keyword retrieval
+* Hybrid semantic and full-text knowledge retrieval
 * Support category classification
 * Confidence scoring
 * Human escalation
@@ -243,10 +243,9 @@ These limitations are intentionally documented as areas for future product devel
 ## Future Improvements
 
 * PDF and office-file ingestion with private object storage
-* Vector embeddings and semantic retrieval
 * Hybrid search and RAG evaluation
 * Role-based team management and invitation flows
-* Real customer/order data integration
+* Customer context and external service-platform integrations
 * Agent handoff workflow
 * Customer feedback and response rating
 * Multi-language support
