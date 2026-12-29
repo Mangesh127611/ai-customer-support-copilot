@@ -86,7 +86,12 @@ export async function GET() {
 
   return NextResponse.json({
     success: true,
-    data: { documents: data, role: workspace.role, pendingEmbeddings: pendingError ? null : (pendingEmbeddings ?? 0) },
+    data: {
+      documents: data,
+      role: workspace.role,
+      pendingEmbeddings: pendingError ? null : (pendingEmbeddings ?? 0),
+      semanticIndexingConfigured: Boolean(process.env.OPENAI_API_KEY),
+    },
   });
 }
 
