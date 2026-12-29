@@ -113,7 +113,7 @@ export default function KnowledgeBasePage() {
           <label className="block text-sm text-slate-300">
             Or paste content
             <textarea value={content} onChange={(event) => setContent(event.target.value)} maxLength={100000} required={!file} rows={9}
-              placeholder="Paste company policies, FAQs, troubleshooting steps, or product documentation..."
+              placeholder="Paste service policies, FAQs, troubleshooting steps, or company documentation..."
               className="mt-2 w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-slate-500" />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -151,7 +151,7 @@ export default function KnowledgeBasePage() {
               ))}
             </div>}
         </section>
-        <p className="mt-8 text-xs leading-5 text-slate-500">Supports pasted text and private, tenant-scoped .txt uploads. PDF/office-file extraction and AI embeddings are separate upcoming steps.</p>
+        <p className="mt-8 text-xs leading-5 text-slate-500">Supports pasted text and private, tenant-scoped .txt uploads. New documents are automatically embedded for semantic search when the workspace OpenAI key is configured; otherwise keyword search remains available. PDF and office-file extraction are planned next.</p>
       </div>
     </main>
   );
