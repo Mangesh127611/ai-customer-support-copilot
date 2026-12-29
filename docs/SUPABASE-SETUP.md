@@ -59,10 +59,12 @@ Do not use the SQL Editor owner role alone as proof of isolation: table owners c
 
 After the new knowledge-base text ingestion code is reviewed, apply
 `supabase/migrations/202612290002_knowledge_base_text_search.sql` in the Supabase
-SQL Editor. It adds a GIN full-text index for tenant knowledge chunks. The
-knowledge-base API stores pasted text in `kb_documents` and `kb_chunks`;
-workspace ownership is derived from the authenticated profile, not request data.
-This first ingestion version does not upload files to Storage.
+SQL Editor. It adds a GIN full-text index, owner/admin document deletion policy, and a
+private `workspace-knowledge` Storage bucket with organization-scoped object
+policies. The knowledge-base API accepts pasted text or plain `.txt` files up
+to 100 KB, stores uploads under organization/user paths, and indexes bounded
+text chunks in `kb_chunks`. Workspace ownership is derived from the authenticated
+profile, not request data. PDF and office-file extraction are not included yet.
 
 ## Optional OpenAI response generation
 
