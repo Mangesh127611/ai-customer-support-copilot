@@ -51,7 +51,7 @@ export default function Home() {
       const latest = items[0];
       setConversationId(latest.id);
       setMessages(latest.messages.map((item) => ({
-        role: item.sender === "assistant" ? "assistant" : "user",
+        role: item.sender === "assistant" ? "assistant" as const : "user" as const,
         content: item.content,
         source: Array.isArray(item.sources) ? item.sources[0] : undefined,
         confidence: item.confidence ?? undefined,
@@ -64,7 +64,7 @@ export default function Home() {
     if (loading) return;
     setConversationId(item.id);
     setMessages(item.messages.map((message) => ({
-      role: message.sender === "assistant" ? "assistant" : "user",
+      role: message.sender === "assistant" ? "assistant" as const : "user" as const,
       content: message.content,
       source: Array.isArray(message.sources) ? message.sources[0] : undefined,
       confidence: message.confidence ?? undefined,
@@ -247,7 +247,7 @@ export default function Home() {
                 {history.map((item) => (
                   <button key={item.id} onClick={() => openConversation(item)}
                     className={`w-full rounded-lg px-3 py-2 text-left text-xs transition hover:bg-slate-800 ${conversationId === item.id ? "bg-slate-800 text-white" : "text-slate-400"}`}>
-                    <span className="block truncate">{item.messages.at(-1)?.content ?? "New conversation"}</span>
+                    <span className="block truncate">{item.messages[item.messages.length - 1]?.content ?? "New conversation"}</span>
                     <span className="mt-1 block text-[10px] text-slate-600">{new Date(item.created_at).toLocaleDateString()} · {item.status}</span>
                   </button>
                 ))}
