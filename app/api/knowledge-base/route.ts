@@ -73,7 +73,20 @@ export async function GET() {
     console.error("Knowledge base list failed:", error);
     return NextResponse.json({ success: false, error: "Could not load knowledge documents." }, { status: 503 });
   }
-  return NextResponse.json({ success: true, data: { documents: data, role: workspace.role } });
+
+  const { count: pendingEmbeddings, error: pendingError } = await workspace.supabase
+    .from("kb_chunks")
+    .select("id", { count: "exact", head: true })
+    .is("embedding", null);
+
+  if (pendingError) {
+    console.error("Knowledge embedding status lookup failed:", pendingError);
+  }
+
+  return NextResponse.json({
+    success: true,
+    data: { documents: data, role: workspace.role, pendingEmbeddings: pendingError ? null : (pendingEmbeddings ?? 0) },
+  });
 }
 
 export async function POST(request: Request) {
