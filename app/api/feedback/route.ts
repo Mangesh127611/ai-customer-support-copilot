@@ -4,13 +4,57 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MAX_REQUEST_BYTES = 4 * 1024;
+
+async function readLimitedBody(request: Request): Promise<{ text: string; tooLarge: boolean }> {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength && /^\\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
+    return { text: "", tooLarge: true };
+  }
+  if (!request.body) return { text: "", tooLarge: false };
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        return { text: "", tooLarge: true };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder().decode(body), tooLarge: false };
+}
 
 export async function POST(request: Request) {
   try {
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
       return NextResponse.json({ success: false, error: "Content-Type must be application/json." }, { status: 415 });
     }
-    const body: unknown = await request.json();
+    const { text: rawBody, tooLarge } = await readLimitedBody(request);
+    if (tooLarge) {
+      return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ success: false, error: "Request body must be valid JSON." }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ success: false, error: "A JSON object is required." }, { status: 400 });
     }
