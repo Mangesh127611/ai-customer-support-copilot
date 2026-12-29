@@ -94,6 +94,8 @@ export async function POST(request: Request) {
       .eq("organization_id", profile.organization_id)
       .eq("event_type", "response_feedback")
       .contains("metadata", { message_id: message.id, user_id: user.id })
+      .order("created_at", { ascending: true })
+      .limit(1)
       .maybeSingle();
     let existingFeedback = initialFeedback;
     if (lookupError) {
@@ -117,6 +119,8 @@ export async function POST(request: Request) {
           .eq("organization_id", profile.organization_id)
           .eq("event_type", "response_feedback")
           .contains("metadata", { message_id: message.id, user_id: user.id })
+          .order("created_at", { ascending: true })
+          .limit(1)
           .maybeSingle();
         if (retry.error || !retry.data) {
           console.error("Concurrent feedback lookup failed:", retry.error ?? error);
