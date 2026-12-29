@@ -3,11 +3,11 @@ import { createHash } from "node:crypto";
 const REQUEST_LIMIT = 20;
 const WINDOW_MS = 60_000;
 const REDIS_TIMEOUT_MS = 3_000;
+const MAX_LOCAL_BUCKETS = 5_000;
 
 type RateLimitResult =
   | { allowed: true }
-  | { allowed: false; retryAfter: number }
-  | { allowed: false; unavailable: true };
+  | { allowed: false; retryAfter: number };
 
 const RATE_LIMIT_SCRIPT = [
   "local current = redis.call('INCR', KEYS[1])",
@@ -16,10 +16,12 @@ const RATE_LIMIT_SCRIPT = [
   "return {current, ttl}",
 ].join("\n");
 
+// Best-effort per-instance fallback keeps chat usable when shared Redis
+// credentials are not configured. Redis remains the preferred distributed
+// limiter; local buckets are intentionally bounded and expire automatically.
+const localBuckets = new Map<string, { count: number; expiresAt: number }>();
+
 function getClientAddress(request: Request): string | null {
-  // In production, only trust Vercel's platform-provided client IP header.
-  // Never fall back to x-forwarded-for there: clients may be able to spoof it
-  // on non-Vercel paths and obtain fresh rate-limit buckets.
   const forwardedFor =
     process.env.NODE_ENV === "production"
       ? request.headers.get("x-vercel-forwarded-for")
@@ -29,32 +31,49 @@ function getClientAddress(request: Request): string | null {
   return address || null;
 }
 
+function checkLocalRateLimit(key: string): RateLimitResult {
+  const now = Date.now();
+  const current = localBuckets.get(key);
+
+  if (!current || current.expiresAt <= now) {
+    if (localBuckets.size >= MAX_LOCAL_BUCKETS) {
+      for (const [bucketKey, bucket] of localBuckets) {
+        if (bucket.expiresAt <= now) localBuckets.delete(bucketKey);
+      }
+      if (localBuckets.size >= MAX_LOCAL_BUCKETS) {
+        const oldestKey = localBuckets.keys().next().value;
+        if (oldestKey) localBuckets.delete(oldestKey);
+      }
+    }
+    localBuckets.set(key, { count: 1, expiresAt: now + WINDOW_MS });
+    return { allowed: true };
+  }
+
+  current.count += 1;
+  if (current.count > REQUEST_LIMIT) {
+    return {
+      allowed: false,
+      retryAfter: Math.max(1, Math.ceil((current.expiresAt - now) / 1000)),
+    };
+  }
+  return { allowed: true };
+}
+
 export async function checkChatRateLimit(
   request: Request
 ): Promise<RateLimitResult> {
+  const clientAddress = getClientAddress(request) ?? "unknown";
+  const addressHash = createHash("sha256").update(clientAddress).digest("hex");
+  const redisKey = `chat-rate-limit:v1:${addressHash}`;
+
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 
   if (!redisUrl || !redisToken) {
-    if (process.env.NODE_ENV !== "production") {
-      return { allowed: true };
-    }
-    console.error("Chat rate limiting is unavailable: Upstash is not configured.");
-    return { allowed: false, unavailable: true };
-  }
-
-  const clientAddress = getClientAddress(request);
-  if (!clientAddress) {
-    console.error("Chat rate limiting is unavailable: trusted client IP header is missing.");
-    return { allowed: false, unavailable: true };
+    return checkLocalRateLimit(redisKey);
   }
 
   try {
-    const addressHash = createHash("sha256")
-      .update(clientAddress)
-      .digest("hex");
-    const redisKey = `chat-rate-limit:v1:${addressHash}`;
-
     const response = await fetch(redisUrl, {
       method: "POST",
       headers: {
@@ -98,7 +117,7 @@ export async function checkChatRateLimit(
 
     return { allowed: true };
   } catch (error) {
-    console.error("Chat rate-limit check failed:", error);
-    return { allowed: false, unavailable: true };
+    console.error("Shared chat rate-limit unavailable; using local fallback:", error);
+    return checkLocalRateLimit(redisKey);
   }
 }
