@@ -53,16 +53,16 @@ export default function AnalyticsPage() {
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <Metric title="Total Questions" value={analytics.totalQuestions} loading={loading} />
-          <Metric title="AI Answered" value={analytics.answeredQuestions} loading={loading} />
+          <Metric title="Resolved without Escalation" value={analytics.answeredQuestions} loading={loading} />
           <Metric title="Escalations" value={analytics.escalations} loading={loading} />
           <Metric title="Resolution Rate" value={`${analytics.resolutionRate}%`} loading={loading} />
-          <Metric title="Helpful Responses" value={`${analytics.helpfulnessRate}%`} loading={loading} />
+          <Metric title="Helpfulness Rate" value={`${analytics.helpfulnessRate}%`} loading={loading} />
         </div>
 
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
           <h2 className="font-semibold">How resolution rate is calculated</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            AI-answered questions divided by all recorded chat responses. Helpful-response rate is positive feedback divided by all submitted feedback. Only events belonging to your signed-in workspace are included. Total feedback received: {analytics.feedbackCount}.
+            Responses completed without escalation divided by all recorded chat responses. Helpfulness rate is positive feedback divided by all submitted feedback. Only events belonging to your signed-in workspace are included. Total feedback received: {analytics.feedbackCount}.
           </p>
         </div>
         <p className="mt-4 text-xs text-slate-500">Metrics update from the database when you refresh this page.</p>
