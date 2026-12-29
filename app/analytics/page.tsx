@@ -32,7 +32,7 @@ export default function AnalyticsPage() {
     }
   }, []);
 
-  useEffect(() => { void loadAnalytics(); }, [loadAnalytics]);
+  useEffect(() => { void Promise.resolve().then(() => loadAnalytics()); }, [loadAnalytics]);
 
   return (
     <main className="min-h-screen bg-slate-950 px-6 py-10 text-white">
