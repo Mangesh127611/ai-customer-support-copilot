@@ -142,15 +142,15 @@ export async function POST(request: Request) {
     // Search this workspace's approved knowledge first. RLS plus the explicit
     // tenant filter prevent content from another organization being returned.
     const searchTerms = message.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
-    const uniqueTerms = [...new Set(searchTerms)].slice(0, 8);
+    const stopWords = new Set(["the", "and", "for", "are", "you", "your", "how", "what", "can", "does", "this", "that", "with", "from", "have", "has", "was", "were", "will"]);
+    const uniqueTerms = [...new Set(searchTerms)].filter((term) => !stopWords.has(term)).slice(0, 8);
     let workspaceMatches: Array<{ content: string; metadata: { title?: string; chunk_index?: number } | null }> = [];
     if (uniqueTerms.length) {
-      const filters = uniqueTerms.map((term) => `content.ilike.%${term.replace(/[%_,]/g, "")}%`).join(",");
       const { data, error } = await supabase
         .from("kb_chunks")
         .select("content,metadata")
         .eq("organization_id", profile.organization_id)
-        .or(filters)
+        .textSearch("content", uniqueTerms.join(" | "), { type: "websearch", config: "english" })
         .limit(5);
       if (error) {
         console.error("Workspace knowledge search failed:", error);
