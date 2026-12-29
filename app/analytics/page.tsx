@@ -9,9 +9,10 @@ type Analytics = {
   resolutionRate: number;
   feedbackCount: number;
   helpfulnessRate: number;
+  averageResponseTimeMs: number | null;
 };
 
-const empty: Analytics = { totalQuestions: 0, answeredQuestions: 0, escalations: 0, resolutionRate: 0, feedbackCount: 0, helpfulnessRate: 0 };
+const empty: Analytics = { totalQuestions: 0, answeredQuestions: 0, escalations: 0, resolutionRate: 0, feedbackCount: 0, helpfulnessRate: 0, averageResponseTimeMs: null };
 
 export default function AnalyticsPage() {
   const [analytics, setAnalytics] = useState<Analytics>(empty);
@@ -51,12 +52,13 @@ export default function AnalyticsPage() {
 
         {error && <p role="alert" className="mt-6 rounded-xl border border-red-900 bg-red-950/30 p-3 text-sm text-red-200">{error}</p>}
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
           <Metric title="Total Questions" value={analytics.totalQuestions} loading={loading} />
           <Metric title="Resolved without Escalation" value={analytics.answeredQuestions} loading={loading} />
           <Metric title="Escalations" value={analytics.escalations} loading={loading} />
           <Metric title="Resolution Rate" value={`${analytics.resolutionRate}%`} loading={loading} />
           <Metric title="Helpfulness Rate" value={`${analytics.helpfulnessRate}%`} loading={loading} />
+          <Metric title="Avg Response Time (last 500)" value={analytics.averageResponseTimeMs === null ? "—" : `${analytics.averageResponseTimeMs} ms`} loading={loading} />
         </div>
 
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
