@@ -88,7 +88,7 @@ export async function POST(request: Request) {
 
   try {
     const contentLength = request.headers.get("content-length");
-    if (contentLength && /^\\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
+    if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
       return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
     }
     const rawBody = await request.text();
