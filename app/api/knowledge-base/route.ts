@@ -11,6 +11,34 @@ const MAX_CONTENT_LENGTH = 100_000;
 const MAX_CHUNK_LENGTH = 8_000;
 const MAX_CHUNKS = 20;
 
+async function readLimitedBody(request: Request): Promise<Uint8Array | null> {
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 function splitIntoChunks(content: string): string[] {
   const paragraphs = content.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
   const chunks: string[] = [];
@@ -114,12 +142,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
     }
 
+    const requestBody = await readLimitedBody(request);
+    if (!requestBody) {
+      return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
+    }
+
     let titleValue: unknown;
     let contentValue: unknown;
     let uploadFile: File | null = null;
 
     if (isMultipart) {
-      const form = await request.formData();
+      const boundedRequest = new Request(request.url, {
+        method: "POST",
+        headers: request.headers,
+        body: requestBody,
+      });
+      const form = await boundedRequest.formData();
       titleValue = form.get("title");
       const fileValue = form.get("file");
       if (fileValue instanceof File) {
@@ -139,10 +177,7 @@ export async function POST(request: Request) {
         contentValue = form.get("content");
       }
     } else {
-      const rawBody = await request.text();
-      if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
-        return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
-      }
+      const rawBody = new TextDecoder().decode(requestBody);
       let body: unknown;
       try {
         body = JSON.parse(rawBody);
