@@ -23,7 +23,6 @@ export default function KnowledgeBasePage() {
   const [notice, setNotice] = useState("");
 
   const loadDocuments = useCallback(async () => {
-    setLoading(true);
     try {
       const response = await fetch("/api/knowledge-base", { cache: "no-store" });
       const result = await response.json();
@@ -132,7 +131,7 @@ export default function KnowledgeBasePage() {
         <section className="mt-10">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl font-semibold">Workspace documents</h2>
-            <button onClick={() => void loadDocuments()} className="text-sm text-slate-400 hover:text-white">Refresh</button>
+            <button onClick={() => { setLoading(true); void loadDocuments(); }} className="text-sm text-slate-400 hover:text-white">Refresh</button>
           </div>
           {loading ? <p className="text-sm text-slate-400">Loading documents...</p> :
             documents.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">No documents yet. Add your first knowledge document above.</div> :
