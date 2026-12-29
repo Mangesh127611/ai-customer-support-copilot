@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createEmbeddings } from "@/lib/embeddings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -197,10 +198,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Could not prepare this document." }, { status: 503 });
     }
 
+    // Embeddings are optional: if the model/key is unavailable, keyword search still works.
+    const embeddings = await createEmbeddings(chunks);
     const rows = chunks.map((chunk, index) => ({
       organization_id: workspace.organizationId,
       document_id: document.id,
       content: chunk,
+      ...(embeddings ? { embedding: embeddings[index] } : {}),
       metadata: { title, chunk_index: index + 1, chunk_count: chunks.length },
     }));
     const { error: chunkError } = await workspace.supabase.from("kb_chunks").insert(rows);
