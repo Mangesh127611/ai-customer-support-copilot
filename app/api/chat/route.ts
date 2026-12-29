@@ -142,7 +142,7 @@ export async function POST(request: Request) {
 
     // Prefer tenant-scoped semantic search when embeddings are available.
     // Fall back to Postgres full-text search for older chunks or missing OpenAI configuration.
-    type WorkspaceMatch = { content: string; metadata: { title?: string; chunk_index?: number } | null };
+    type WorkspaceMatch = { content: string; metadata: { title?: string; chunk_index?: number } | null; similarity?: number };
     let workspaceMatches: WorkspaceMatch[] = [];
     const queryEmbedding = await createQueryEmbedding(message);
     if (queryEmbedding) {
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
       if (error) {
         console.error("Semantic knowledge search failed; trying full-text search:", error);
       } else {
-        workspaceMatches = (data ?? []) as WorkspaceMatch[];
+        workspaceMatches = ((data ?? []) as WorkspaceMatch[]).filter((item) => typeof item.similarity === "number" && item.similarity >= 0.2);
       }
     }
 
