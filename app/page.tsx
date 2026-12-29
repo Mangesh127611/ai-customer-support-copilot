@@ -160,7 +160,8 @@ export default function Home() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || "Could not save feedback.");
-      setMessages((current) => current.map((item) => item.id === messageId ? { ...item, feedback: rating } : item));
+      const storedRating = result.data?.rating === "not_helpful" ? "not_helpful" : "helpful";
+      setMessages((current) => current.map((item) => item.id === messageId ? { ...item, feedback: storedRating } : item));
     } catch (error) {
       console.error("Feedback error:", error);
     }
