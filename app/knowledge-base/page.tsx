@@ -74,7 +74,12 @@ export default function KnowledgeBasePage() {
         : `Generated embeddings for ${processed} chunks. ${remaining === null ? "Refresh to check what remains." : `${remaining} chunks remain; run the action again to continue.`}`);
       if (remaining === null) await loadDocuments();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not generate embeddings.");
+      const message = err instanceof Error ? err.message : "Could not generate embeddings.";
+      if (/embedding generation failed|OPENAI_API_KEY|available API credits|billing/i.test(message)) {
+        setNotice("Semantic indexing needs an active OpenAI API key with available API credits. You can skip this for now; full-text search remains available.");
+      } else {
+        setError(message);
+      }
     } finally {
       setReembedding(false);
     }
