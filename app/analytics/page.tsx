@@ -7,9 +7,11 @@ type Analytics = {
   answeredQuestions: number;
   escalations: number;
   resolutionRate: number;
+  feedbackCount: number;
+  helpfulnessRate: number;
 };
 
-const empty: Analytics = { totalQuestions: 0, answeredQuestions: 0, escalations: 0, resolutionRate: 0 };
+const empty: Analytics = { totalQuestions: 0, answeredQuestions: 0, escalations: 0, resolutionRate: 0, feedbackCount: 0, helpfulnessRate: 0 };
 
 export default function AnalyticsPage() {
   const [analytics, setAnalytics] = useState<Analytics>(empty);
@@ -50,17 +52,18 @@ export default function AnalyticsPage() {
 
         {error && <p role="alert" className="mt-6 rounded-xl border border-red-900 bg-red-950/30 p-3 text-sm text-red-200">{error}</p>}
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <Metric title="Total Questions" value={analytics.totalQuestions} loading={loading} />
           <Metric title="AI Answered" value={analytics.answeredQuestions} loading={loading} />
           <Metric title="Escalations" value={analytics.escalations} loading={loading} />
           <Metric title="Resolution Rate" value={`${analytics.resolutionRate}%`} loading={loading} />
+          <Metric title="Helpful Responses" value={`${analytics.helpfulnessRate}%`} loading={loading} />
         </div>
 
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
           <h2 className="font-semibold">How resolution rate is calculated</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            AI-answered questions divided by all recorded chat responses. Only events belonging to your signed-in workspace are included.
+            AI-answered questions divided by all recorded chat responses. Helpful-response rate is positive feedback divided by all submitted feedback. Only events belonging to your signed-in workspace are included. Total feedback received: {analytics.feedbackCount}.
           </p>
         </div>
         <p className="mt-4 text-xs text-slate-500">Metrics update from the database when you refresh this page.</p>
