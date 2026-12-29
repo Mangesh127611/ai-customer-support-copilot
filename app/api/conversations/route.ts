@@ -37,7 +37,8 @@ export async function GET() {
       .select("id,conversation_id,sender,content,sources,confidence,created_at")
       .eq("organization_id", profile.organization_id)
       .in("conversation_id", ids)
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: false })
+      .limit(500);
 
     if (messagesError) {
       console.error("Conversation messages lookup failed:", messagesError);
@@ -49,6 +50,12 @@ export async function GET() {
       const current = grouped.get(message.conversation_id) ?? [];
       current.push(message);
       grouped.set(message.conversation_id, current);
+    }
+
+    // The query is newest-first and capped to keep history responses bounded.
+    // Reverse each conversation so the UI still receives chronological messages.
+    for (const conversationMessages of grouped.values()) {
+      conversationMessages.reverse();
     }
 
     return NextResponse.json({
