@@ -52,10 +52,10 @@ The project is an evolving multi-tenant AI support workspace. Each organization 
 
 The starter knowledge base demonstrates common support scenarios that teams can replace with their own service policies:
 
-* Returns
-* Order tracking
-* Delivery
-* Refunds
+* Account access and onboarding
+* Service setup and troubleshooting
+* Subscription and billing questions
+* Workspace policies and FAQs
 * Human support escalation
 
 The knowledge base can be extended with additional support intents and business policies.
@@ -174,7 +174,7 @@ Example response structure:
 "data": {
 "answer": "The answer is generated from the workspace\u0027s approved service policy.",
 "sources": ["kb-001"],
-"category": "Returns",
+"category": "Service Support",
 "confidence": 80,
 "escalated": false
 }
@@ -271,4 +271,4 @@ This project is intended as a portfolio and learning project.
 
 Supabase schema migrations are available under `supabase/migrations/`. Apply the initial multi-tenant schema and subsequent migrations in filename order. The semantic-search migration adds a tenant-scoped vector retrieval RPC. These migrations are additive and do not remove existing sample records.
 
-Follow [docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md) to apply the migration and configure Preview environment variables. The migration is additive and does not remove existing sample records. Authentication UI and application-level Supabase wiring are separate follow-up milestones; do not treat the schema alone as a completed login or RAG implementation.
+Follow [docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md) to apply the migration and configure Preview environment variables. The migrations are additive and preserve existing sample records. The application already includes Supabase authentication, workspace-scoped data access, knowledge ingestion, and retrieval wiring. Apply the semantic-search migration to activate vector retrieval; existing knowledge chunks must be re-uploaded to generate embeddings.
