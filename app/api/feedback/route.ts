@@ -8,7 +8,7 @@ const MAX_REQUEST_BYTES = 4 * 1024;
 
 async function readLimitedBody(request: Request): Promise<{ text: string; tooLarge: boolean }> {
   const contentLength = request.headers.get("content-length");
-  if (contentLength && /^\\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
+  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
     return { text: "", tooLarge: true };
   }
   if (!request.body) return { text: "", tooLarge: false };
