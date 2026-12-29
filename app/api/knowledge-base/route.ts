@@ -80,7 +80,7 @@ export async function POST(request: Request) {
   const isJson = contentType.includes("application/json");
   const isMultipart = contentType.includes("multipart/form-data");
   if (!isJson && !isMultipart) {
-    return NextResponse.json({ success: false, error: "Use JSON text or multipart text-file upload." }, { status: 415 });
+    return NextResponse.json({ success: false, error: "Use JSON text or multipart .txt upload." }, { status: 415 });
   }
 
   const workspace = await getWorkspace();
@@ -93,36 +93,66 @@ export async function POST(request: Request) {
     if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
       return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
     }
-    const rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
-      return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse(rawBody);
-    } catch {
-      return NextResponse.json({ success: false, error: "Request body must be valid JSON." }, { status: 400 });
-    }
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json({ success: false, error: "A JSON object is required." }, { status: 400 });
-    }
-    const input = body as { title?: unknown; content?: unknown };
-    if (typeof input.title !== "string" || typeof input.content !== "string") {
-      return NextResponse.json({ success: false, error: "Title and content are required." }, { status: 400 });
+
+    let titleValue: unknown;
+    let contentValue: unknown;
+    let uploadFile: File | null = null;
+
+    if (isMultipart) {
+      const form = await request.formData();
+      titleValue = form.get("title");
+      const fileValue = form.get("file");
+      if (fileValue instanceof File) {
+        uploadFile = fileValue;
+        if (uploadFile.size > MAX_CONTENT_LENGTH) {
+          return NextResponse.json({ success: false, error: "Text file must be 100 KB or smaller." }, { status: 413 });
+        }
+        if (!uploadFile.name.toLowerCase().endsWith(".txt") ||
+            (uploadFile.type && uploadFile.type !== "text/plain")) {
+          return NextResponse.json({ success: false, error: "Only plain .txt files are supported." }, { status: 415 });
+        }
+        contentValue = await uploadFile.text();
+        if (typeof titleValue !== "string" || !titleValue.trim()) {
+          titleValue = uploadFile.name.replace(/\.txt$/i, "");
+        }
+      } else {
+        contentValue = form.get("content");
+      }
+    } else {
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+        return NextResponse.json({ success: false, error: "Request body is too large." }, { status: 413 });
+      }
+      let body: unknown;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        return NextResponse.json({ success: false, error: "Request body must be valid JSON." }, { status: 400 });
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return NextResponse.json({ success: false, error: "A JSON object is required." }, { status: 400 });
+      }
+      const input = body as { title?: unknown; content?: unknown };
+      titleValue = input.title;
+      contentValue = input.content;
     }
 
-    const title = input.title.trim();
-    const content = input.content.replace(/\r\n/g, "\n").trim();
+    if (typeof titleValue !== "string" || typeof contentValue !== "string") {
+      return NextResponse.json({ success: false, error: "Title and text content are required." }, { status: 400 });
+    }
+
+    const title = titleValue.trim();
+    const content = contentValue.replace(/\r\n/g, "\n").trim();
     if (!title || title.length > MAX_TITLE_LENGTH) {
-      return NextResponse.json({ success: false, error: `Title must be 1–${MAX_TITLE_LENGTH} characters.` }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Title must be 1–" + MAX_TITLE_LENGTH + " characters." }, { status: 400 });
     }
     if (!content || content.length > MAX_CONTENT_LENGTH) {
-      return NextResponse.json({ success: false, error: `Content must be 1–${MAX_CONTENT_LENGTH} characters.` }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Content must be 1–" + MAX_CONTENT_LENGTH + " characters." }, { status: 400 });
     }
 
     const chunks = splitIntoChunks(content);
     if (!chunks.length || chunks.length > MAX_CHUNKS) {
-      return NextResponse.json({ success: false, error: `Document is too large after splitting (maximum ${MAX_CHUNKS} sections).` }, { status: 413 });
+      return NextResponse.json({ success: false, error: "Document is too large after splitting (maximum " + MAX_CHUNKS + " sections)." }, { status: 413 });
     }
 
     const { data: document, error: documentError } = await workspace.supabase
@@ -143,10 +173,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Could not create this knowledge document." }, { status: 503 });
     }
 
-    let storagePath = `inline://${document.id}`;
+    let storagePath = "inline://" + document.id;
     if (uploadFile) {
       const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "knowledge.txt";
-      storagePath = `${workspace.organizationId}/${workspace.user.id}/${document.id}-${safeName}`;
+      storagePath = workspace.organizationId + "/" + workspace.user.id + "/" + document.id + "-" + safeName;
       const { error: uploadError } = await workspace.supabase.storage
         .from("workspace-knowledge")
         .upload(storagePath, uploadFile, { contentType: "text/plain", upsert: false });
@@ -201,7 +231,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: "Invalid request or unable to save document." }, { status: 400 });
   }
 }
-
 
 export async function DELETE(request: Request) {
   const workspace = await getWorkspace();
