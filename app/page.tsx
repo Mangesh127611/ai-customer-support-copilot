@@ -8,7 +8,7 @@ type HistoryConversation = {
   id: string;
   status: string;
   created_at: string;
-  messages: Array<{ id: string; sender: string; content: string; sources: string[] | null; confidence: number | null }>;
+  messages: Array<{ id: string; sender: string; content: string; sources: string[] | null; confidence: number | null; feedback?: "helpful" | "not_helpful" | null }>;
 };
 
 type Message = {
@@ -60,6 +60,7 @@ export default function Home() {
         content: item.content,
         source: Array.isArray(item.sources) ? item.sources[0] : undefined,
         confidence: item.confidence ?? undefined,
+        feedback: item.feedback ?? undefined,
       })));
     })();
     return () => { active = false; };
@@ -74,6 +75,7 @@ export default function Home() {
       content: message.content,
       source: Array.isArray(message.sources) ? message.sources[0] : undefined,
       confidence: message.confidence ?? undefined,
+      feedback: message.feedback ?? undefined,
     })));
   }
 
