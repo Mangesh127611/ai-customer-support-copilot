@@ -17,10 +17,12 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
 
   function startNewChat() {
     setMessages([]);
     setMessage("");
+    setConversationId(null);
   }
 
   async function sendMessage(text?: string) {
@@ -47,6 +49,7 @@ export default function Home() {
         },
         body: JSON.stringify({
           message: userMessage,
+          ...(conversationId ? { conversationId } : {}),
         }),
       });
 
@@ -54,6 +57,10 @@ export default function Home() {
 
       if (!response.ok || !result.success) {
         throw new Error(result.error || "Something went wrong");
+      }
+
+      if (typeof result.data.conversationId === "string") {
+        setConversationId(result.data.conversationId);
       }
 
       setMessages((current) => [
