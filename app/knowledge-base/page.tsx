@@ -113,7 +113,7 @@ export default function KnowledgeBasePage() {
           </label>
           <label className="block text-sm text-slate-300">
             Or paste content
-            <textarea value={content} onChange={(event) => setContent(event.target.value)} maxLength={100000} required rows={9}
+            <textarea value={content} onChange={(event) => setContent(event.target.value)} maxLength={100000} required={!file} rows={9}
               placeholder="Paste company policies, FAQs, troubleshooting steps, or product documentation..."
               className="mt-2 w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-slate-500" />
           </label>
