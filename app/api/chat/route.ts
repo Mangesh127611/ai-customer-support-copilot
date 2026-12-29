@@ -138,15 +138,42 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Could not save your message." }, { status: 503 });
     }
 
+    // Search this workspace's approved knowledge first. RLS plus the explicit
+    // tenant filter prevent content from another organization being returned.
+    const searchTerms = message.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
+    const uniqueTerms = [...new Set(searchTerms)].slice(0, 8);
+    let workspaceMatches: Array<{ content: string; metadata: { title?: string; chunk_index?: number } | null }> = [];
+    if (uniqueTerms.length) {
+      const filters = uniqueTerms.map((term) => `content.ilike.%${term.replace(/[%_,]/g, "")}%`).join(",");
+      const { data, error } = await supabase
+        .from("kb_chunks")
+        .select("content,metadata")
+        .eq("organization_id", profile.organization_id)
+        .or(filters)
+        .limit(5);
+      if (error) {
+        console.error("Workspace knowledge search failed:", error);
+      } else {
+        workspaceMatches = (data ?? []) as typeof workspaceMatches;
+      }
+    }
+
     const results = retrieveKnowledge(message);
     const bestMatch = results[0];
+    const workspaceAnswer = workspaceMatches[0];
     let answer: string;
     let sources: string[];
     let category: string;
     let confidence: number;
     let escalated: boolean;
 
-    if (!bestMatch) {
+    if (workspaceAnswer) {
+      answer = workspaceAnswer.content;
+      sources = [workspaceAnswer.metadata?.title ?? "Workspace knowledge"];
+      category = "Workspace Knowledge";
+      confidence = 85;
+      escalated = false;
+    } else if (!bestMatch) {
       answer = "I don't have enough information to answer this accurately. Please contact a human support agent.";
       sources = [];
       category = "Unknown";
