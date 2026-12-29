@@ -54,3 +54,20 @@ Use two test accounts that you control, each registered with a different organiz
 Follow the numbered instructions in that script. It checks RLS flags and installed policies, confirms each signup has its own owner profile/workspace, and provides authenticated-role checks that must not reveal the other test user's organization or profile.
 
 Do not use the SQL Editor owner role alone as proof of isolation: table owners can bypass RLS. Do not use a service-role key for these tests because it bypasses RLS. Keep this test in Preview/test data only.
+
+## Knowledge base text search migration
+
+After the new knowledge-base text ingestion code is reviewed, apply
+`supabase/migrations/202612290002_knowledge_base_text_search.sql` in the Supabase
+SQL Editor. It adds a GIN full-text index for tenant knowledge chunks. The
+knowledge-base API stores pasted text in `kb_documents` and `kb_chunks`;
+workspace ownership is derived from the authenticated profile, not request data.
+This first ingestion version does not upload files to Storage.
+
+## Optional OpenAI response generation
+
+Set `OPENAI_API_KEY` as a server-only Vercel environment variable for the
+Preview environment. Do not use a `NEXT_PUBLIC_` prefix. When configured, the
+chat route uses `gpt-4o-mini` with retrieved workspace content as reference
+material. Without the key, the application uses its safe fallback response
+path. Test with non-sensitive sample knowledge before enabling for customers.
