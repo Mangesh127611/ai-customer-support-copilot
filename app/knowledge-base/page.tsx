@@ -13,6 +13,7 @@ type Document = {
 
 export default function KnowledgeBasePage() {
   const [documents, setDocuments] = useState<Document[]>([]);
+  const [canDelete, setCanDelete] = useState(false);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(true);
@@ -26,7 +27,8 @@ export default function KnowledgeBasePage() {
       const response = await fetch("/api/knowledge-base", { cache: "no-store" });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || "Could not load documents.");
-      setDocuments(result.data);
+      setDocuments(result.data.documents);
+      setCanDelete(["owner", "admin"].includes(result.data.role));
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load documents.");
@@ -36,6 +38,21 @@ export default function KnowledgeBasePage() {
   }, []);
 
   useEffect(() => { void loadDocuments(); }, [loadDocuments]);
+
+  async function deleteDocument(id: string) {
+    if (!canDelete || !window.confirm("Delete this knowledge document? This cannot be undone.")) return;
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/knowledge-base?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Could not delete document.");
+      setNotice("Knowledge document deleted.");
+      await loadDocuments();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete document.");
+    }
+  }
 
   async function addDocument(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,7 +126,10 @@ export default function KnowledgeBasePage() {
                     <p className="mt-1 text-xs text-slate-500">{new Date(document.created_at).toLocaleString()} · Text document</p>
                     {document.error_message && <p className="mt-1 text-xs text-red-300">{document.error_message}</p>}
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs capitalize ${document.status === "ready" ? "bg-emerald-950 text-emerald-300" : document.status === "failed" ? "bg-red-950 text-red-300" : "bg-amber-950 text-amber-300"}`}>{document.status}</span>
+                  <div className="flex items-center gap-3">
+                    <span className={`rounded-full px-3 py-1 text-xs capitalize ${document.status === "ready" ? "bg-emerald-950 text-emerald-300" : document.status === "failed" ? "bg-red-950 text-red-300" : "bg-amber-950 text-amber-300"}`}>{document.status}</span>
+                    {canDelete && <button onClick={() => void deleteDocument(document.id)} className="text-xs text-red-300 hover:text-red-200">Delete</button>}
+                  </div>
                 </article>
               ))}
             </div>}
