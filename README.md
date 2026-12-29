@@ -35,7 +35,8 @@ The project is designed as an MVP demonstrating how a customer-support workflow 
 * Authenticated signup, login, and sign out
 * Workspace-level data isolation with Supabase RLS
 * Tenant-scoped conversation and message persistence
-* Tenant-scoped text knowledge ingestion and full-text search
+* Tenant-scoped pasted-text and private .txt knowledge ingestion, chunking, and full-text search
+* Owner/admin knowledge document deletion
 * Optional grounded OpenAI response generation
 * Database-backed workspace analytics
 * Knowledge Base dashboard
@@ -190,7 +191,7 @@ This approach is designed to reduce unsupported responses and provide a safer fa
 
 ## Knowledge Base
 
-Signed-in workspace members can add text documents from the Knowledge Base screen. The API validates titles and content, splits content into bounded chunks, and saves document metadata and chunks in Supabase. Reads and writes are scoped to the authenticated workspace through RLS and server-derived organization IDs. The current ingestion path accepts pasted text; PDF/file extraction and private object storage are not yet implemented.
+Signed-in workspace members can paste content or upload private plain-text `.txt` files up to 100 KB from the Knowledge Base screen. The API validates and chunks content, saves document metadata and indexed chunks in Supabase, and stores uploaded files in a private tenant-scoped Storage bucket. Owners and admins can delete documents. Reads and writes are scoped to the authenticated workspace through RLS and server-derived organization IDs. PDF/office-file extraction is not yet implemented.
 
 ## Environment configuration
 
@@ -229,7 +230,7 @@ The limit is a basic per-IP abuse control, not a substitute for authentication, 
 
 ## Current Limitations
 
-* Knowledge ingestion currently supports pasted text only; PDF and office-file extraction are not implemented.
+* Knowledge ingestion supports pasted text and .txt uploads; PDF and office-file extraction are not implemented.
 * Retrieval uses Postgres full-text search; vector embeddings and semantic retrieval are not wired into the live chat path yet.
 * Generative responses require a configured server-side OpenAI key and matching workspace knowledge.
 * Customer/order APIs, external CRM/helpdesk integrations, and live agent handoff are not implemented.
