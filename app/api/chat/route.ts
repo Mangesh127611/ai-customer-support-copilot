@@ -229,15 +229,15 @@ export async function POST(request: Request) {
         : bestMatch.item.answer;
     }
 
-    const { error: assistantMessageError } = await supabase.from("messages").insert({
+    const { data: assistantMessage, error: assistantMessageError } = await supabase.from("messages").insert({
       organization_id: profile.organization_id,
       conversation_id: conversationId,
       sender: "assistant",
       content: answer,
       sources,
       confidence,
-    });
-    if (assistantMessageError) {
+    }).select("id").single();
+    if (assistantMessageError || !assistantMessage) {
       console.error("Assistant message persistence failed:", assistantMessageError);
       return NextResponse.json({ success: false, error: "The answer could not be saved. Please retry." }, { status: 503 });
     }
@@ -259,7 +259,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      data: { answer, sources, category, confidence, escalated, conversationId },
+      data: { answer, sources, category, confidence, escalated, conversationId, messageId: assistantMessage.id },
     });
   } catch (error) {
     console.error("Chat API Error:", error);
