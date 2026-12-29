@@ -17,11 +17,14 @@ const RATE_LIMIT_SCRIPT = [
 ].join("\n");
 
 function getClientAddress(request: Request): string | null {
-  // Prefer Vercel's platform header; it mirrors the client IP without relying
-  // on a potentially modified forwarded header from an upstream proxy.
+  // In production, only trust Vercel's platform-provided client IP header.
+  // Never fall back to x-forwarded-for there: clients may be able to spoof it
+  // on non-Vercel paths and obtain fresh rate-limit buckets.
   const forwardedFor =
-    request.headers.get("x-vercel-forwarded-for") ??
-    request.headers.get("x-forwarded-for");
+    process.env.NODE_ENV === "production"
+      ? request.headers.get("x-vercel-forwarded-for")
+      : request.headers.get("x-vercel-forwarded-for") ??
+        request.headers.get("x-forwarded-for");
   const address = forwardedFor?.split(",")[0]?.trim();
   return address || null;
 }
@@ -42,7 +45,7 @@ export async function checkChatRateLimit(
 
   const clientAddress = getClientAddress(request);
   if (!clientAddress) {
-    console.error("Chat rate limiting is unavailable: client IP header is missing.");
+    console.error("Chat rate limiting is unavailable: trusted client IP header is missing.");
     return { allowed: false, unavailable: true };
   }
 
