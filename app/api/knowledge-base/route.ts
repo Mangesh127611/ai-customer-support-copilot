@@ -77,8 +77,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
-  if (!contentType.includes("application/json")) {
-    return NextResponse.json({ success: false, error: "Content-Type must be application/json." }, { status: 415 });
+  const isJson = contentType.includes("application/json");
+  const isMultipart = contentType.includes("multipart/form-data");
+  if (!isJson && !isMultipart) {
+    return NextResponse.json({ success: false, error: "Use JSON text or multipart text-file upload." }, { status: 415 });
   }
 
   const workspace = await getWorkspace();
@@ -141,9 +143,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Could not create this knowledge document." }, { status: 503 });
     }
 
+    let storagePath = `inline://${document.id}`;
+    if (uploadFile) {
+      const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "knowledge.txt";
+      storagePath = `${workspace.organizationId}/${workspace.user.id}/${document.id}-${safeName}`;
+      const { error: uploadError } = await workspace.supabase.storage
+        .from("workspace-knowledge")
+        .upload(storagePath, uploadFile, { contentType: "text/plain", upsert: false });
+      if (uploadError) {
+        console.error("Knowledge text upload failed:", uploadError);
+        await workspace.supabase.from("kb_documents").update({ status: "failed", error_message: "Text file upload failed." }).eq("id", document.id);
+        return NextResponse.json({ success: false, error: "Could not upload the text file. Apply the knowledge storage migration and retry." }, { status: 503 });
+      }
+    }
+
     const { error: locatorError } = await workspace.supabase
       .from("kb_documents")
-      .update({ storage_path: `inline://${document.id}` })
+      .update({ storage_path: storagePath })
       .eq("id", document.id);
     if (locatorError) {
       console.error("Knowledge document locator update failed:", locatorError);
@@ -203,6 +219,28 @@ export async function DELETE(request: Request) {
     .from("profiles").select("role").eq("id", workspace.user.id).single();
   if (profileError || !profile || !["owner", "admin"].includes(profile.role)) {
     return NextResponse.json({ success: false, error: "Only workspace owners and admins can delete knowledge documents." }, { status: 403 });
+  }
+
+  const { data: document, error: lookupError } = await workspace.supabase
+    .from("kb_documents")
+    .select("id,storage_path")
+    .eq("id", id)
+    .eq("organization_id", workspace.organizationId)
+    .maybeSingle();
+  if (lookupError) {
+    console.error("Knowledge document lookup before delete failed:", lookupError);
+    return NextResponse.json({ success: false, error: "Could not find this document." }, { status: 503 });
+  }
+  if (!document) return NextResponse.json({ success: false, error: "Document not found." }, { status: 404 });
+
+  if (!document.storage_path.startsWith("inline://")) {
+    const { error: storageError } = await workspace.supabase.storage
+      .from("workspace-knowledge")
+      .remove([document.storage_path]);
+    if (storageError) {
+      console.error("Knowledge file removal failed:", storageError);
+      return NextResponse.json({ success: false, error: "Could not remove the stored text file." }, { status: 503 });
+    }
   }
 
   const { data, error } = await workspace.supabase
