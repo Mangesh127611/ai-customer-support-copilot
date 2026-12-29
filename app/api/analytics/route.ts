@@ -17,10 +17,9 @@ export async function GET() {
       return NextResponse.json({ success: false, error: "Workspace profile is unavailable." }, { status: 403 });
     }
 
-    const base = supabase.from("analytics_events").select("id", { count: "exact", head: true })
-      .eq("organization_id", profile.organization_id).eq("event_type", "chat_response");
     const [total, answered, escalated] = await Promise.all([
-      base,
+      supabase.from("analytics_events").select("id", { count: "exact", head: true })
+        .eq("organization_id", profile.organization_id).eq("event_type", "chat_response"),
       supabase.from("analytics_events").select("id", { count: "exact", head: true })
         .eq("organization_id", profile.organization_id).eq("event_type", "chat_response").eq("resolved_by_ai", true),
       supabase.from("analytics_events").select("id", { count: "exact", head: true })
