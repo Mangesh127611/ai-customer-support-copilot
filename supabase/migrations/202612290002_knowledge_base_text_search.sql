@@ -1,5 +1,5 @@
 -- Tenant-scoped text knowledge base support.
--- Documents are stored as text chunks in Postgres for this first ingestion slice.
+-- Text chunks are indexed in Postgres; original TXT uploads live in private Storage.
 create index if not exists kb_chunks_content_fts_idx
   on public.kb_chunks using gin (to_tsvector('english', content));
 
