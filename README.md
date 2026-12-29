@@ -4,7 +4,7 @@ A multi-tenant AI customer-support workspace built with Next.js, TypeScript, Tai
 
 ## Overview
 
-AI Customer Support Copilot is a customer support application designed for e-commerce businesses.
+AI Customer Support Copilot is a customer support application for service businesses, SaaS teams, agencies, and support operations.
 
 The application uses authenticated workspaces, tenant-scoped Postgres data, editable text knowledge documents, full-text retrieval, and optional OpenAI response generation grounded in the retrieved workspace content.
 
@@ -17,12 +17,12 @@ The system provides:
 * Human escalation for low-confidence queries
 * Error handling and retry functionality
 
-The project is designed as an MVP demonstrating how a customer-support workflow can be structured for an e-commerce environment.
+The project is an evolving multi-tenant AI support workspace. Each organization supplies its own approved policies, FAQs, and service documentation.
 
 ## Features
 
 * Customer support chat
-* E-commerce support knowledge base
+* Organization-managed support knowledge base
 * Intent-based keyword retrieval
 * Support category classification
 * Confidence scoring
@@ -36,6 +36,7 @@ The project is designed as an MVP demonstrating how a customer-support workflow 
 * Workspace-level data isolation with Supabase RLS
 * Tenant-scoped conversation and message persistence
 * Tenant-scoped pasted-text and private .txt knowledge ingestion, chunking, and full-text search
+* Optional OpenAI text embeddings and tenant-scoped semantic retrieval, with full-text fallback
 * Owner/admin knowledge document deletion
 * Optional grounded OpenAI response generation
 * Database-backed workspace analytics and response helpfulness feedback
@@ -49,7 +50,7 @@ The project is designed as an MVP demonstrating how a customer-support workflow 
 
 ## Current Supported Support Areas
 
-The current knowledge base covers core e-commerce support scenarios:
+The starter knowledge base demonstrates common support scenarios that teams can replace with their own service policies:
 
 * Returns
 * Order tracking
@@ -191,7 +192,7 @@ This approach is designed to reduce unsupported responses and provide a safer fa
 
 ## Knowledge Base
 
-Signed-in workspace members can paste content or upload private plain-text `.txt` files up to 100 KB from the Knowledge Base screen. The API validates and chunks content, saves document metadata and indexed chunks in Supabase, and stores uploaded files in a private tenant-scoped Storage bucket. Owners and admins can delete documents. Reads and writes are scoped to the authenticated workspace through RLS and server-derived organization IDs. PDF/office-file extraction is not yet implemented.
+Signed-in workspace members can paste content or upload private plain-text `.txt` files up to 100 KB from the Knowledge Base screen. The API validates and chunks content, saves document metadata and indexed chunks in Supabase, and stores uploaded files in a private tenant-scoped Storage bucket. Owners and admins can delete documents. Reads and writes are scoped to the authenticated workspace through RLS and server-derived organization IDs. When `OPENAI_API_KEY` is configured, newly uploaded chunks receive `text-embedding-3-small` embeddings and chat queries use the tenant-scoped `match_knowledge_chunks` RPC. If embedding generation is unavailable, full-text search remains the fallback. PDF/office-file extraction is not yet implemented.
 
 ## Environment configuration
 
@@ -231,7 +232,7 @@ The limit is a basic per-IP abuse control, not a substitute for authentication, 
 ## Current Limitations
 
 * Knowledge ingestion supports pasted text and .txt uploads; PDF and office-file extraction are not implemented.
-* Retrieval uses Postgres full-text search; vector embeddings and semantic retrieval are not wired into the live chat path yet.
+* Semantic retrieval requires applying `supabase/migrations/202612290003_semantic_knowledge_search.sql`; older knowledge chunks need to be re-uploaded to receive embeddings. Full-text search remains the fallback.
 * Generative responses require a configured server-side OpenAI key and matching workspace knowledge.
 * Customer/order APIs, external CRM/helpdesk integrations, and live agent handoff are not implemented.
 * Cross-tenant isolation still needs verification with two independently confirmed user accounts; RLS being enabled alone is not proof of complete isolation.
@@ -255,7 +256,7 @@ These limitations are intentionally documented as areas for future product devel
 
 ## Product Goal
 
-The long-term goal is to evolve the MVP into an AI-powered e-commerce customer support copilot capable of retrieving trusted business information, understanding customer intent, assisting support teams, and escalating complex cases to human agents.
+The long-term goal is to evolve the platform into an AI-powered customer support copilot for service businesses, SaaS teams, and agencies, capable of retrieving trusted organization knowledge, understanding customer intent, assisting support teams, and escalating complex cases to human agents.
 
 ## Author
 
@@ -268,6 +269,6 @@ This project is intended as a portfolio and learning project.
 
 ## Supabase multi-tenant foundation
 
-A Supabase schema migration is available at `supabase/migrations/202612280001_initial_multitenant_schema.sql`. It adds organization-scoped profiles, conversations, messages, knowledge documents, vector chunks, analytics events, Row Level Security policies, and tenant-scoped vector search.
+Supabase schema migrations are available under `supabase/migrations/`. Apply the initial multi-tenant schema and subsequent migrations in filename order. The semantic-search migration adds a tenant-scoped vector retrieval RPC. These migrations are additive and do not remove existing sample records.
 
 Follow [docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md) to apply the migration and configure Preview environment variables. The migration is additive and does not remove existing sample records. Authentication UI and application-level Supabase wiring are separate follow-up milestones; do not treat the schema alone as a completed login or RAG implementation.
