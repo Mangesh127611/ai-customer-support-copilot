@@ -46,14 +46,14 @@ async function getWorkspace() {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("organization_id")
+    .select("organization_id,role")
     .eq("id", user.id)
     .single();
 
   if (error || !profile?.organization_id) {
     return { error: "Workspace profile is unavailable.", status: 403 as const };
   }
-  return { supabase, user, organizationId: profile.organization_id };
+  return { supabase, user, organizationId: profile.organization_id, role: profile.role };
 }
 
 export async function GET() {
@@ -72,7 +72,7 @@ export async function GET() {
     console.error("Knowledge base list failed:", error);
     return NextResponse.json({ success: false, error: "Could not load knowledge documents." }, { status: 503 });
   }
-  return NextResponse.json({ success: true, data });
+  return NextResponse.json({ success: true, data: { documents: data, role: workspace.role } });
 }
 
 export async function POST(request: Request) {
