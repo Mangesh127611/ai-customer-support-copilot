@@ -16,6 +16,7 @@ export default function KnowledgeBasePage() {
   const [canDelete, setCanDelete] = useState(false);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -61,15 +62,26 @@ export default function KnowledgeBasePage() {
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/knowledge-base", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, content }),
-      });
+      const response = file
+        ? await fetch("/api/knowledge-base", {
+            method: "POST",
+            body: (() => {
+              const form = new FormData();
+              form.set("title", title);
+              form.set("file", file);
+              return form;
+            })(),
+          })
+        : await fetch("/api/knowledge-base", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title, content }),
+          });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || "Could not save document.");
       setTitle("");
       setContent("");
+      setFile(null);
       setNotice("Knowledge document saved and indexed.");
       await loadDocuments();
     } catch (err) {
@@ -90,18 +102,24 @@ export default function KnowledgeBasePage() {
           <h2 className="text-lg font-semibold">Add knowledge</h2>
           <label className="block text-sm text-slate-300">
             Document title
-            <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={180} required
+            <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={180} required={!file}
               placeholder="e.g. Support policies" className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-slate-500" />
           </label>
           <label className="block text-sm text-slate-300">
-            Content
+            Upload a text file (.txt, max 100 KB)
+            <input type="file" accept=".txt,text/plain" onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              className="mt-2 block w-full text-sm text-slate-400 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-slate-700" />
+            {file && <span className="mt-1 block text-xs text-slate-500">{file.name} · {Math.ceil(file.size / 1024)} KB</span>}
+          </label>
+          <label className="block text-sm text-slate-300">
+            Or paste content
             <textarea value={content} onChange={(event) => setContent(event.target.value)} maxLength={100000} required rows={9}
               placeholder="Paste company policies, FAQs, troubleshooting steps, or product documentation..."
               className="mt-2 w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-slate-500" />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-slate-500">{content.length.toLocaleString()} / 100,000 characters</p>
-            <button type="submit" disabled={saving || !title.trim() || !content.trim()}
+            <button type="submit" disabled={saving || (!title.trim() && !file) || (!content.trim() && !file)}
               className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50">
               {saving ? "Saving..." : "Save knowledge"}
             </button>
@@ -134,7 +152,7 @@ export default function KnowledgeBasePage() {
               ))}
             </div>}
         </section>
-        <p className="mt-8 text-xs leading-5 text-slate-500">Current version supports pasted text. File uploads, PDF extraction, and AI embeddings are separate upcoming steps.</p>
+        <p className="mt-8 text-xs leading-5 text-slate-500">Supports pasted text and private, tenant-scoped .txt uploads. PDF/office-file extraction and AI embeddings are separate upcoming steps.</p>
       </div>
     </main>
   );
