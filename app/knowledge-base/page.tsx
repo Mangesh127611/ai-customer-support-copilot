@@ -15,6 +15,7 @@ export default function KnowledgeBasePage() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [canDelete, setCanDelete] = useState(false);
   const [pendingEmbeddings, setPendingEmbeddings] = useState<number | null>(null);
+  const [semanticIndexingConfigured, setSemanticIndexingConfigured] = useState(false);
   const [reembedding, setReembedding] = useState(false);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -32,6 +33,7 @@ export default function KnowledgeBasePage() {
       setDocuments(result.data.documents);
       setCanDelete(["owner", "admin"].includes(result.data.role));
       setPendingEmbeddings(typeof result.data.pendingEmbeddings === "number" ? result.data.pendingEmbeddings : null);
+      setSemanticIndexingConfigured(result.data.semanticIndexingConfigured === true);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load documents.");
@@ -177,6 +179,11 @@ export default function KnowledgeBasePage() {
               </button>
             </div>
           </section>
+        )}
+        {canDelete && !semanticIndexingConfigured && pendingEmbeddings !== null && pendingEmbeddings > 0 && (
+          <p className="mt-4 rounded-xl border border-slate-800 bg-slate-900 p-3 text-sm text-slate-400">
+            Semantic indexing is paused because no OpenAI API key is configured. Knowledge documents remain searchable with full-text search.
+          </p>
         )}
         {canDelete && pendingEmbeddings === null && (
           <p className="mt-4 text-xs text-slate-500">Semantic indexing status is currently unavailable.</p>
