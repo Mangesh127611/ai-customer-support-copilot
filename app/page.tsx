@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import SignOutButton from "@/app/sign-out-button";
 
 type HistoryConversation = {
@@ -23,6 +24,7 @@ type Message = {
 };
 
 export default function Home() {
+  const router = useRouter();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -223,7 +225,7 @@ export default function Home() {
 
             <button
               onClick={() => {
-                window.location.href = "/";
+                router.push("/");
               }}
               className="flex w-full items-center gap-3 rounded-xl bg-slate-800 px-4 py-3 text-left text-sm font-medium"
             >
@@ -233,7 +235,7 @@ export default function Home() {
 
             <button
               onClick={() => {
-                window.location.href = "/knowledge-base";
+                router.push("/knowledge-base");
               }}
               className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-800 hover:text-white"
             >
@@ -243,7 +245,7 @@ export default function Home() {
 
             <button
               onClick={() => {
-                window.location.href = "/analytics";
+                router.push("/analytics");
               }}
               className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-800 hover:text-white"
             >
