@@ -25,7 +25,7 @@ The database trigger creates a new private workspace and owner profile for each 
 Add these variables to the **Preview** environment first:
 
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase publishable/anon key. This key is designed for browser use and is protected by RLS.
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key (preferred), or `NEXT_PUBLIC_SUPABASE_ANON_KEY` for legacy projects. This public key is designed for browser use and is protected by RLS.
 - `SUPABASE_SERVICE_ROLE_KEY`: Supabase secret/service-role key. Server-side only; it bypasses RLS and must never be sent to a browser.
 - `OPENAI_API_KEY`: server-side OpenAI key for embeddings and answer generation in a later RAG milestone.
 
