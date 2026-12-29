@@ -45,6 +45,32 @@ export async function GET() {
       return NextResponse.json({ success: false, error: "Could not load conversation messages." }, { status: 503 });
     }
 
+    const { data: feedbackEvents, error: feedbackError } = await supabase
+      .from("analytics_events")
+      .select("conversation_id,metadata")
+      .eq("organization_id", profile.organization_id)
+      .eq("event_type", "response_feedback")
+      .contains("metadata", { user_id: user.id })
+      .in("conversation_id", ids)
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (feedbackError) {
+      console.error("Conversation feedback lookup failed:", feedbackError);
+      return NextResponse.json({ success: false, error: "Could not load conversation feedback." }, { status: 503 });
+    }
+
+    const feedbackByMessage = new Map<string, "helpful" | "not_helpful">();
+    for (const event of feedbackEvents ?? []) {
+      const metadata = event.metadata;
+      if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) continue;
+      const messageId = metadata.message_id;
+      const rating = metadata.rating;
+      if (typeof messageId === "string" && (rating === "helpful" || rating === "not_helpful") && !feedbackByMessage.has(messageId)) {
+        feedbackByMessage.set(messageId, rating);
+      }
+    }
+
     const grouped = new Map<string, typeof messages>();
     for (const message of messages ?? []) {
       const current = grouped.get(message.conversation_id) ?? [];
@@ -62,7 +88,10 @@ export async function GET() {
       success: true,
       data: (conversations ?? []).map((conversation) => ({
         ...conversation,
-        messages: grouped.get(conversation.id) ?? [],
+        messages: (grouped.get(conversation.id) ?? []).map((message) => ({
+          ...message,
+          feedback: feedbackByMessage.get(message.id) ?? null,
+        })),
       })),
     });
   } catch (error) {
