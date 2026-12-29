@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     }
 
     const feedbackMetadata = { message_id: message.id, user_id: user.id, rating: input.rating };
-    const { data: existingFeedback, error: lookupError } = await supabase
+    let { data: existingFeedback, error: lookupError } = await supabase
       .from("analytics_events")
       .select("id,metadata")
       .eq("organization_id", profile.organization_id)
@@ -63,7 +63,22 @@ export async function POST(request: Request) {
         event_type: "response_feedback",
         metadata: feedbackMetadata,
       });
-      if (error) {
+      if (error?.code === "23505") {
+        // A concurrent request may have inserted the same user's feedback.
+        // Re-read the winning row so retries remain idempotent.
+        const retry = await supabase
+          .from("analytics_events")
+          .select("id,metadata")
+          .eq("organization_id", profile.organization_id)
+          .eq("event_type", "response_feedback")
+          .contains("metadata", { message_id: message.id, user_id: user.id })
+          .maybeSingle();
+        if (retry.error || !retry.data) {
+          console.error("Concurrent feedback lookup failed:", retry.error ?? error);
+          return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
+        }
+        existingFeedback = retry.data;
+      } else if (error) {
         console.error("Response feedback save failed:", error);
         return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
       }
