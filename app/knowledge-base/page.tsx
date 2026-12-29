@@ -112,7 +112,9 @@ export default function KnowledgeBasePage() {
       setTitle("");
       setContent("");
       setFile(null);
-      setNotice("Knowledge document saved and indexed.");
+      setNotice(result.data?.semanticIndexed
+        ? "Knowledge document saved and indexed for keyword and semantic search."
+        : "Knowledge document saved and added to full-text search. Semantic indexing can be enabled later with an OpenAI API key and API credits.");
       await loadDocuments();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save document.");
