@@ -103,7 +103,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
     }
 
-    if (!existingFeedback) {
+    if (existingFeedback) {
+      // Allow the workspace user to change their rating without creating duplicate events.
+      const { error } = await supabase
+        .from("analytics_events")
+        .update({ metadata: feedbackMetadata })
+        .eq("id", existingFeedback.id)
+        .eq("organization_id", profile.organization_id);
+      if (error) {
+        console.error("Response feedback update failed:", error);
+        return NextResponse.json({ success: false, error: "Could not update feedback." }, { status: 503 });
+      }
+    } else {
       const { error } = await supabase.from("analytics_events").insert({
         organization_id: profile.organization_id,
         conversation_id: message.conversation_id,
@@ -111,8 +122,6 @@ export async function POST(request: Request) {
         metadata: feedbackMetadata,
       });
       if (error?.code === "23505") {
-        // A concurrent request may have inserted the same user's feedback.
-        // Re-read the winning row so retries remain idempotent.
         const retry = await supabase
           .from("analytics_events")
           .select("id,metadata")
@@ -126,17 +135,22 @@ export async function POST(request: Request) {
           console.error("Concurrent feedback lookup failed:", retry.error ?? error);
           return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
         }
-        existingFeedback = retry.data;
+        const retryUpdate = await supabase
+          .from("analytics_events")
+          .update({ metadata: feedbackMetadata })
+          .eq("id", retry.data.id)
+          .eq("organization_id", profile.organization_id);
+        if (retryUpdate.error) {
+          console.error("Concurrent feedback update failed:", retryUpdate.error);
+          return NextResponse.json({ success: false, error: "Could not update feedback." }, { status: 503 });
+        }
       } else if (error) {
         console.error("Response feedback save failed:", error);
         return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
       }
     }
 
-    const storedRating = existingFeedback && typeof existingFeedback.metadata === "object" &&
-      existingFeedback.metadata !== null && "rating" in existingFeedback.metadata
-      ? existingFeedback.metadata.rating
-      : input.rating;
+    const storedRating = input.rating;
     return NextResponse.json({ success: true, data: { rating: storedRating } });
   } catch (error) {
     console.error("Feedback API failed:", error);
