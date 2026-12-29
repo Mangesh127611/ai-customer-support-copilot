@@ -133,7 +133,7 @@ export async function POST(request: Request) {
     const { error: userMessageError } = await supabase.from("messages").insert({
       organization_id: profile.organization_id,
       conversation_id: conversationId,
-      sender: "agent",
+      sender: "customer",
       content: message,
     });
     if (userMessageError) {
