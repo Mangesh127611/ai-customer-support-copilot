@@ -37,7 +37,7 @@ export default function KnowledgeBasePage() {
     }
   }, []);
 
-  useEffect(() => { void loadDocuments(); }, [loadDocuments]);
+  useEffect(() => { void Promise.resolve().then(() => loadDocuments()); }, [loadDocuments]);
 
   async function deleteDocument(id: string) {
     if (!canDelete || !window.confirm("Delete this knowledge document? This cannot be undone.")) return;
