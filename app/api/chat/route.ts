@@ -45,6 +45,7 @@ async function readLimitedBody(request: Request): Promise<{ text: string; tooLar
 }
 
 export async function POST(request: Request) {
+  const requestStartedAt = Date.now();
   const rateLimit = await checkChatRateLimit(request);
   if (!rateLimit.allowed) {
     if ("retryAfter" in rateLimit) {
@@ -278,6 +279,7 @@ export async function POST(request: Request) {
       organization_id: profile.organization_id,
       conversation_id: conversationId,
       event_type: "chat_response",
+      response_time_ms: Math.max(0, Date.now() - requestStartedAt),
       resolved_by_ai: !escalated,
       escalated,
       metadata: { category, confidence },
