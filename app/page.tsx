@@ -1,10 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import SignOutButton from "@/app/sign-out-button";
+
+type HistoryConversation = {
+  id: string;
+  status: string;
+  created_at: string;
+  messages: Array<{ id: string; sender: string; content: string; sources: string[] | null; confidence: number | null; feedback?: "helpful" | "not_helpful" | null }>;
+};
 
 type Message = {
+  id?: string;
   role: "user" | "assistant";
   content: string;
+  feedback?: "helpful" | "not_helpful";
   source?: string;
   category?: string;
   confidence?: number;
@@ -13,13 +24,66 @@ type Message = {
 };
 
 export default function Home() {
+  const router = useRouter();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistoryConversation[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [feedbackSavingFor, setFeedbackSavingFor] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const response = await fetch("/api/conversations", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Could not load history.");
+      setHistory(result.data);
+      return result.data as HistoryConversation[];
+    } catch (error) {
+      console.error("Conversation history error:", error);
+      return [];
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const items = await loadHistory();
+      if (!active || !items.length) return;
+      const latest = items[0];
+      setConversationId(latest.id);
+      setMessages(latest.messages.map((item) => ({
+        id: item.id,
+        role: item.sender === "assistant" ? "assistant" as const : "user" as const,
+        content: item.content,
+        source: Array.isArray(item.sources) ? item.sources[0] : undefined,
+        confidence: item.confidence ?? undefined,
+        feedback: item.feedback ?? undefined,
+      })));
+    })();
+    return () => { active = false; };
+  }, [loadHistory]);
+
+  function openConversation(item: HistoryConversation) {
+    if (loading) return;
+    setConversationId(item.id);
+    setMessages(item.messages.map((message) => ({
+      id: message.id,
+      role: message.sender === "assistant" ? "assistant" as const : "user" as const,
+      content: message.content,
+      source: Array.isArray(message.sources) ? message.sources[0] : undefined,
+      confidence: message.confidence ?? undefined,
+      feedback: message.feedback ?? undefined,
+    })));
+  }
 
   function startNewChat() {
     setMessages([]);
     setMessage("");
+    setConversationId(null);
   }
 
   async function sendMessage(text?: string) {
@@ -46,6 +110,7 @@ export default function Home() {
         },
         body: JSON.stringify({
           message: userMessage,
+          ...(conversationId ? { conversationId } : {}),
         }),
       });
 
@@ -55,9 +120,14 @@ export default function Home() {
         throw new Error(result.error || "Something went wrong");
       }
 
+      if (typeof result.data.conversationId === "string") {
+        setConversationId(result.data.conversationId);
+      }
+
       setMessages((current) => [
         ...current,
         {
+          id: result.data.messageId,
           role: "assistant",
           content: result.data.answer,
           source: result.data.sources?.[0],
@@ -67,30 +137,7 @@ export default function Home() {
         },
       ]);
 
-      const savedAnalytics = localStorage.getItem(
-        "support-analytics"
-      );
-
-      const analytics = savedAnalytics
-        ? JSON.parse(savedAnalytics)
-        : {
-          totalQuestions: 0,
-          answeredQuestions: 0,
-          escalations: 0,
-        };
-
-      analytics.totalQuestions += 1;
-
-      if (result.data.escalated) {
-        analytics.escalations += 1;
-      } else {
-        analytics.answeredQuestions += 1;
-      }
-
-      localStorage.setItem(
-        "support-analytics",
-        JSON.stringify(analytics)
-      );
+      void loadHistory();
     } catch (error) {
       console.error("Chat error:", error);
 
@@ -107,6 +154,26 @@ export default function Home() {
       setLoading(false);
     }
 
+  }
+
+  async function sendFeedback(messageId: string, rating: "helpful" | "not_helpful") {
+    if (feedbackSavingFor === messageId) return;
+    setFeedbackSavingFor(messageId);
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId, rating }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Could not save feedback.");
+      const storedRating = result.data?.rating === "not_helpful" ? "not_helpful" : "helpful";
+      setMessages((current) => current.map((item) => item.id === messageId ? { ...item, feedback: storedRating } : item));
+    } catch (error) {
+      console.error("Feedback error:", error);
+    } finally {
+      setFeedbackSavingFor(null);
+    }
   }
 
   function retryLastMessage() {
@@ -165,7 +232,7 @@ export default function Home() {
 
             <button
               onClick={() => {
-                window.location.href = "/";
+                router.push("/");
               }}
               className="flex w-full items-center gap-3 rounded-xl bg-slate-800 px-4 py-3 text-left text-sm font-medium"
             >
@@ -175,7 +242,7 @@ export default function Home() {
 
             <button
               onClick={() => {
-                window.location.href = "/knowledge-base";
+                router.push("/knowledge-base");
               }}
               className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-800 hover:text-white"
             >
@@ -185,7 +252,7 @@ export default function Home() {
 
             <button
               onClick={() => {
-                window.location.href = "/analytics";
+                router.push("/analytics");
               }}
               className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-800 hover:text-white"
             >
@@ -194,6 +261,28 @@ export default function Home() {
             </button>
 
           </nav>
+
+          <div className="mt-6">
+            <SignOutButton />
+          </div>
+
+          <div className="mt-8">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Recent chats</h2>
+              <button onClick={() => void loadHistory()} className="text-xs text-slate-500 hover:text-white">Refresh</button>
+            </div>
+            {historyLoading ? <p className="text-xs text-slate-500">Loading...</p> :
+              history.length === 0 ? <p className="text-xs text-slate-500">No saved chats yet.</p> :
+              <div className="max-h-64 space-y-1 overflow-y-auto">
+                {history.map((item) => (
+                  <button key={item.id} onClick={() => openConversation(item)}
+                    className={`w-full rounded-lg px-3 py-2 text-left text-xs transition hover:bg-slate-800 ${conversationId === item.id ? "bg-slate-800 text-white" : "text-slate-400"}`}>
+                    <span className="block truncate">{item.messages[item.messages.length - 1]?.content ?? "New conversation"}</span>
+                    <span className="mt-1 block text-[10px] text-slate-600">{new Date(item.created_at).toLocaleDateString()} · {item.status}</span>
+                  </button>
+                ))}
+              </div>}
+          </div>
 
           <div className="mt-10 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
             <div className="mb-2 flex items-center gap-2">
@@ -260,10 +349,10 @@ export default function Home() {
                   <div className="grid w-full gap-3 sm:grid-cols-2">
 
                     {[
-                      "What is your return policy?",
-                      "How can I track my order?",
-                      "How long does delivery take?",
-                      "How do I request a refund?",
+                      "How do I reset my password?",
+                      "How do I get started with the service?",
+                      "What should I do if a feature is not working?",
+                      "How can I contact a human support agent?",
                     ].map((question) => (
 
                       <button
@@ -376,6 +465,19 @@ export default function Home() {
                                   )}
 
                               </div>
+
+                              {item.id && (
+                                <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                                  <span>Was this helpful?</span>
+                                  <button onClick={() => void sendFeedback(item.id!, "helpful")} disabled={feedbackSavingFor === item.id}
+                                    aria-label="This answer was helpful"
+                                    className={`rounded-md border px-2 py-1 transition disabled:cursor-default ${item.feedback === "helpful" ? "border-emerald-700 text-emerald-300" : "border-slate-700 hover:text-white"}`}>👍</button>
+                                  <button onClick={() => void sendFeedback(item.id!, "not_helpful")} disabled={feedbackSavingFor === item.id}
+                                    aria-label="This answer was not helpful"
+                                    className={`rounded-md border px-2 py-1 transition disabled:cursor-default ${item.feedback === "not_helpful" ? "border-amber-700 text-amber-300" : "border-slate-700 hover:text-white"}`}>👎</button>
+                                  {item.feedback && <span>{feedbackSavingFor === item.id ? "Saving..." : "Feedback saved — you can change your rating."}</span>}
+                                </div>
+                              )}
 
                               {item.escalated && (
 

@@ -1,12 +1,12 @@
 # AI Customer Support Copilot
 
-An e-commerce customer support application built with Next.js, TypeScript, and Tailwind CSS.
+A multi-tenant AI customer-support workspace built with Next.js, TypeScript, Tailwind CSS, and Supabase. It is designed for service businesses, SaaS teams, agencies, and support operations; each workspace owner adds approved business-specific support content.
 
 ## Overview
 
-AI Customer Support Copilot is a customer support application designed for e-commerce businesses.
+AI Customer Support Copilot is a configurable customer-support service for businesses that assist customers with services, subscriptions, appointments, onboarding, billing, account access, and general enquiries. It does not assume a physical-product catalogue or a specific industry.
 
-The application uses a structured knowledge base and intent-based keyword retrieval to identify the most relevant support information for a customer's question.
+The application uses authenticated workspaces, tenant-scoped Postgres data, editable text knowledge documents, hybrid semantic and full-text retrieval, and optional OpenAI response generation grounded in the retrieved workspace content.
 
 The system provides:
 
@@ -17,13 +17,14 @@ The system provides:
 * Human escalation for low-confidence queries
 * Error handling and retry functionality
 
-The project is designed as an MVP demonstrating how a customer-support workflow can be structured for an e-commerce environment.
+The project is an extensible MVP demonstrating a secure, tenant-aware customer-support workflow that can be configured for different service businesses.
 
 ## Features
 
 * Customer support chat
-* E-commerce support knowledge base
-* Intent-based keyword retrieval
+* Business-specific support knowledge base
+* Hybrid semantic and full-text knowledge retrieval
+* Optional OpenAI text embeddings and tenant-scoped semantic retrieval, with full-text fallback
 * Support category classification
 * Confidence scoring
 * Human escalation
@@ -32,36 +33,42 @@ The project is designed as an MVP demonstrating how a customer-support workflow 
 * Error states
 * Retry functionality
 * New Chat functionality
+* Authenticated signup, login, and sign out
+* Workspace-level data isolation with Supabase RLS
+* Tenant-scoped conversation and message persistence
+* Tenant-scoped pasted-text and private .txt knowledge ingestion, chunking, and full-text search
+* Owner/admin knowledge document deletion
+* Optional grounded OpenAI response generation
+* Database-backed workspace analytics and response helpfulness feedback
 * Knowledge Base dashboard
 * Analytics dashboard
 * Responsive UI
 * Server-side API architecture
+* Supabase Auth, Postgres, and Row Level Security
+* Optional OpenAI chat completions
 * Production deployment with Vercel
 
 ## Current Supported Support Areas
 
-The current knowledge base covers core e-commerce support scenarios:
+The starter knowledge base demonstrates common support scenarios that workspace owners can replace with their own approved policies:
 
-* Returns
-* Order tracking
-* Delivery
-* Refunds
+* Account access and onboarding
+* Service setup and troubleshooting
+* Subscription and billing questions
+* Workspace policies and FAQs
 * Human support escalation
 
 The knowledge base can be extended with additional support intents and business policies.
 
 ## How It Works
 
-1. The customer enters a support question.
-2. The frontend sends the question to the `/api/chat` endpoint.
-3. The backend normalizes the customer query.
-4. The retrieval layer compares the query against knowledge-base keywords.
-5. Matching knowledge items are scored based on keyword and intent matches.
-6. The highest-scoring result is selected.
-7. A confidence score is calculated.
-8. If the confidence is below the configured threshold, the system recommends human escalation.
-9. Otherwise, the relevant knowledge-base answer is returned to the customer.
-10. The response includes the category, confidence score, and source information.
+1. A signed-in team member enters a support question.
+2. The chat API resolves the user and workspace from the server-side Supabase session.
+3. The question and response are stored against that workspace.
+4. The API searches only that workspace's approved knowledge chunks, preferring tenant-scoped semantic retrieval when embeddings are available and falling back to full-text search.
+5. If `OPENAI_API_KEY` is configured and workspace content matches, OpenAI generates a grounded response; otherwise a safe text/static fallback is used.
+6. Low-confidence or unmatched questions are recommended for human escalation.
+7. Source labels, confidence, escalation state, and analytics events are persisted.
 
 ## Architecture
 
@@ -99,7 +106,8 @@ Answer or Human Escalation
 ### Support Intelligence
 
 * Knowledge-base retrieval
-* Keyword-based intent matching
+* Optional vector embeddings and semantic matching
+* Full-text fallback
 * Confidence scoring
 * Rule-based escalation
 * Source tracking
@@ -152,12 +160,12 @@ http://localhost:3000
 
 ### POST /api/chat
 
-The chat endpoint accepts a customer support question and returns the most relevant knowledge-base response.
+The chat endpoint accepts a customer support question and returns the most relevant knowledge-base response grounded in workspace-approved service content.
 
 Example request:
 
 {
-"message": "What is your return policy?"
+"message": "What is your service cancellation policy?"
 }
 
 Example response structure:
@@ -165,7 +173,7 @@ Example response structure:
 {
 "success": true,
 "data": {
-"answer": "Eligible products can be returned within 30 days of delivery.",
+"answer": "The answer is generated from the workspace's approved service policy.",
 "sources": ["kb-001"],
 "category": "Returns",
 "confidence": 80,
@@ -185,19 +193,11 @@ This approach is designed to reduce unsupported responses and provide a safer fa
 
 ## Knowledge Base
 
-Knowledge items are stored in:
+Signed-in workspace members can paste content or upload private plain-text `.txt` files up to 100 KB from the Knowledge Base screen. The API validates and chunks content, saves document metadata and indexed chunks in Supabase, and stores uploaded files in a private tenant-scoped Storage bucket. Owners and admins can delete documents. Reads and writes are scoped to the authenticated workspace through RLS and server-derived organization IDs. When `OPENAI_API_KEY` is configured, new chunks receive `text-embedding-3-small` embeddings and chat queries use the tenant-scoped `match_knowledge_chunks` RPC. If embedding generation is unavailable, Postgres full-text search remains the fallback. PDF/office-file extraction is not yet implemented.
 
-data/knowledge-base.ts
+## Environment configuration
 
-Each knowledge item contains:
-
-* ID
-* Category
-* Question
-* Answer
-* Keywords
-
-The knowledge base can be expanded by adding new support intents and their associated keywords and answers.
+The app requires the public Supabase project URL and publishable/anon key for authentication. Configure `OPENAI_API_KEY` on the server to enable grounded generative answers. Without it, the chat uses its safe fallback retrieval path. Never expose secret keys through `NEXT_PUBLIC_*` variables.
 
 ## Analytics
 
@@ -232,29 +232,20 @@ The limit is a basic per-IP abuse control, not a substitute for authentication, 
 
 ## Current Limitations
 
-This version is an MVP and currently uses structured knowledge-base retrieval rather than a full Large Language Model or vector-database RAG pipeline.
-
-Current limitations include:
-
-* Limited knowledge-base coverage
-* Keyword-based retrieval
-* No persistent conversation history
-* No authentication
-* No persistent customer/order database
-* No real-time order integration
-* No vector database
-* No generative LLM response layer
+* Knowledge ingestion supports pasted text and .txt uploads; PDF and office-file extraction are not implemented.
+* Semantic retrieval requires applying `supabase/migrations/202612290003_semantic_knowledge_search.sql`; older knowledge chunks need to be re-uploaded to receive embeddings. Full-text search remains the fallback.
+* Generative responses require a configured server-side OpenAI key and matching workspace knowledge.
+* Customer/order APIs, external CRM/helpdesk integrations, and live agent handoff are not implemented.
+* Cross-tenant isolation still needs verification with two independently confirmed user accounts; RLS being enabled alone is not proof of complete isolation.
+* Production rollout remains gated on security review, integration testing, and explicit release approval.
 
 These limitations are intentionally documented as areas for future product development.
 
 ## Future Improvements
 
-* Large Language Model integration
-* Vector database integration
-* Semantic search
-* Advanced RAG pipeline
-* Persistent conversation history
-* Authentication and role-based access
+* PDF and office-file ingestion with private object storage
+* Hybrid search and RAG evaluation
+* Role-based team management and invitation flows
 * Real customer/order data integration
 * Agent handoff workflow
 * Customer feedback and response rating
@@ -265,7 +256,7 @@ These limitations are intentionally documented as areas for future product devel
 
 ## Product Goal
 
-The long-term goal is to evolve the MVP into an AI-powered e-commerce customer support copilot capable of retrieving trusted business information, understanding customer intent, assisting support teams, and escalating complex cases to human agents.
+The long-term goal is to evolve the MVP into an AI-powered customer-support copilot for service businesses, capable of retrieving trusted workspace information, understanding customer intent, assisting support teams, and escalating complex cases to human agents.
 
 ## Author
 
@@ -278,6 +269,6 @@ This project is intended as a portfolio and learning project.
 
 ## Supabase multi-tenant foundation
 
-A Supabase schema migration is available at `supabase/migrations/202612280001_initial_multitenant_schema.sql`. It adds organization-scoped profiles, conversations, messages, knowledge documents, vector chunks, analytics events, Row Level Security policies, and tenant-scoped vector search.
+Supabase schema migrations are available under `supabase/migrations/`. Apply the initial multi-tenant schema and subsequent migrations in filename order. The semantic-search migration adds a tenant-scoped vector retrieval RPC. These migrations are additive and preserve existing sample records.
 
-Follow [docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md) to apply the migration and configure Preview environment variables. The migration is additive and does not remove existing sample records. Authentication UI and application-level Supabase wiring are separate follow-up milestones; do not treat the schema alone as a completed login or RAG implementation.
+Follow [docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md) to apply migrations and configure environment variables. The application includes Supabase authentication, workspace-scoped data access, knowledge ingestion, and retrieval wiring. Apply the semantic-search migration to activate vector retrieval; existing knowledge chunks need to be re-uploaded to generate embeddings.
