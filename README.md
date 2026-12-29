@@ -6,7 +6,7 @@ A multi-tenant AI customer-support workspace built with Next.js, TypeScript, Tai
 
 AI Customer Support Copilot is a customer support application for service businesses, SaaS teams, agencies, and support operations.
 
-The application uses authenticated workspaces, tenant-scoped Postgres data, editable text knowledge documents, full-text retrieval, and optional OpenAI response generation grounded in the retrieved workspace content.
+The application uses authenticated workspaces, tenant-scoped Postgres data, editable text knowledge documents, hybrid semantic/full-text retrieval, and optional OpenAI response generation grounded in retrieved workspace content.
 
 The system provides:
 
@@ -106,7 +106,7 @@ Answer or Human Escalation
 ### Support Intelligence
 
 * Knowledge-base retrieval
-* Keyword-based intent matching
+* Optional vector embeddings and semantic matching\n* Full-text fallback
 * Confidence scoring
 * Rule-based escalation
 * Source tracking
@@ -164,7 +164,7 @@ The chat endpoint accepts a customer support question and returns the most relev
 Example request:
 
 {
-"message": "What is your return policy?"
+"message": "What is your service cancellation policy?"
 }
 
 Example response structure:
@@ -172,7 +172,7 @@ Example response structure:
 {
 "success": true,
 "data": {
-"answer": "Eligible products can be returned within 30 days of delivery.",
+"answer": "The answer is generated from the workspace\u0027s approved service policy.",
 "sources": ["kb-001"],
 "category": "Returns",
 "confidence": 80,
