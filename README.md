@@ -38,7 +38,7 @@ The project is designed as an MVP demonstrating how a customer-support workflow 
 * Tenant-scoped pasted-text and private .txt knowledge ingestion, chunking, and full-text search
 * Owner/admin knowledge document deletion
 * Optional grounded OpenAI response generation
-* Database-backed workspace analytics
+* Database-backed workspace analytics and response helpfulness feedback
 * Knowledge Base dashboard
 * Analytics dashboard
 * Responsive UI
