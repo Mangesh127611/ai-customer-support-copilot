@@ -58,3 +58,10 @@ using (
       and p.role in ('owner', 'admin')
   )
 );
+
+-- One feedback record per user per assistant message.
+create unique index if not exists analytics_response_feedback_once_idx
+  on public.analytics_events ((metadata ->> 'message_id'), (metadata ->> 'user_id'))
+  where event_type = 'response_feedback'
+    and metadata ? 'message_id'
+    and metadata ? 'user_id';
