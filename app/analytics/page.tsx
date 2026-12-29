@@ -19,7 +19,6 @@ export default function AnalyticsPage() {
   const [error, setError] = useState("");
 
   const loadAnalytics = useCallback(async () => {
-    setLoading(true);
     try {
       const response = await fetch("/api/analytics", { cache: "no-store" });
       const result = await response.json();
@@ -44,7 +43,7 @@ export default function AnalyticsPage() {
             <h1 className="mt-2 text-3xl font-bold">Analytics Dashboard</h1>
             <p className="mt-2 text-slate-400">Workspace support performance from saved conversations.</p>
           </div>
-          <button onClick={() => void loadAnalytics()} disabled={loading}
+          <button onClick={() => { setLoading(true); void loadAnalytics(); }} disabled={loading}
             className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-900 disabled:opacity-50">
             {loading ? "Refreshing..." : "Refresh"}
           </button>
