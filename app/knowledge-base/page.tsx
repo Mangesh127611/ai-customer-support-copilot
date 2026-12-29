@@ -14,6 +14,8 @@ type Document = {
 export default function KnowledgeBasePage() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [canDelete, setCanDelete] = useState(false);
+  const [pendingEmbeddings, setPendingEmbeddings] = useState<number | null>(null);
+  const [reembedding, setReembedding] = useState(false);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -29,6 +31,7 @@ export default function KnowledgeBasePage() {
       if (!response.ok || !result.success) throw new Error(result.error || "Could not load documents.");
       setDocuments(result.data.documents);
       setCanDelete(["owner", "admin"].includes(result.data.role));
+      setPendingEmbeddings(typeof result.data.pendingEmbeddings === "number" ? result.data.pendingEmbeddings : null);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load documents.");
@@ -51,6 +54,29 @@ export default function KnowledgeBasePage() {
       await loadDocuments();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete document.");
+    }
+  }
+
+  async function generateMissingEmbeddings() {
+    if (!canDelete || reembedding || pendingEmbeddings === null || pendingEmbeddings === 0) return;
+    setReembedding(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/knowledge-base/reembed", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Could not generate embeddings.");
+      const processed = Number(result.data?.processed ?? 0);
+      const remaining = typeof result.data?.remaining === "number" ? result.data.remaining : null;
+      setPendingEmbeddings(remaining);
+      setNotice(remaining === 0
+        ? `Semantic indexing complete. Generated embeddings for ${processed} chunks in this batch.`
+        : `Generated embeddings for ${processed} chunks. ${remaining === null ? "Refresh to check what remains." : `${remaining} chunks remain; run the action again to continue.`}`);
+      if (remaining === null) await loadDocuments();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not generate embeddings.");
+    } finally {
+      setReembedding(false);
     }
   }
 
@@ -127,6 +153,27 @@ export default function KnowledgeBasePage() {
 
         {error && <p role="alert" className="mt-4 rounded-xl border border-red-900 bg-red-950/30 p-3 text-sm text-red-200">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-xl border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-200">{notice}</p>}
+
+        {canDelete && pendingEmbeddings !== null && pendingEmbeddings > 0 && (
+          <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-semibold">Semantic search indexing</h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  {pendingEmbeddings.toLocaleString()} existing knowledge chunks do not have embeddings yet.
+                  Generate them in small batches of up to 10.
+                </p>
+              </div>
+              <button type="button" onClick={() => void generateMissingEmbeddings()} disabled={reembedding}
+                className="rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50">
+                {reembedding ? "Generating..." : "Generate missing embeddings"}
+              </button>
+            </div>
+          </section>
+        )}
+        {canDelete && pendingEmbeddings === null && (
+          <p className="mt-4 text-xs text-slate-500">Semantic indexing status is currently unavailable.</p>
+        )}
 
         <section className="mt-10">
           <div className="mb-4 flex items-center justify-between">
