@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import SignOutButton from "@/app/sign-out-button";
 
 type Message = {
   role: "user" | "assistant";
@@ -194,6 +195,10 @@ export default function Home() {
             </button>
 
           </nav>
+
+          <div className="mt-6">
+            <SignOutButton />
+          </div>
 
           <div className="mt-10 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
             <div className="mb-2 flex items-center gap-2">
