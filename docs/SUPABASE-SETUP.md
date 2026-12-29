@@ -42,3 +42,14 @@ Keep the existing Upstash variables for rate limiting. Never put secret values i
 ## 6. Existing data
 
 This migration creates new tables and does not delete or alter existing sample records.
+
+
+## 7. Verify tenant isolation before production
+
+Use two test accounts that you control, each registered with a different organization name. Then open the Supabase SQL Editor and run:
+
+`supabase/tests/tenant_rls_smoke_test.sql`
+
+Follow the numbered instructions in that script. It checks RLS flags and installed policies, confirms each signup has its own owner profile/workspace, and provides authenticated-role checks that must not reveal the other test user's organization or profile.
+
+Do not use the SQL Editor owner role alone as proof of isolation: table owners can bypass RLS. Do not use a service-role key for these tests because it bypasses RLS. Keep this test in Preview/test data only.
