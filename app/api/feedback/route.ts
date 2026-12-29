@@ -44,13 +44,14 @@ export async function POST(request: Request) {
     }
 
     const feedbackMetadata = { message_id: message.id, user_id: user.id, rating: input.rating };
-    let { data: existingFeedback, error: lookupError } = await supabase
+    const { data: initialFeedback, error: lookupError } = await supabase
       .from("analytics_events")
       .select("id,metadata")
       .eq("organization_id", profile.organization_id)
       .eq("event_type", "response_feedback")
       .contains("metadata", { message_id: message.id, user_id: user.id })
       .maybeSingle();
+    let existingFeedback = initialFeedback;
     if (lookupError) {
       console.error("Response feedback lookup failed:", lookupError);
       return NextResponse.json({ success: false, error: "Could not save feedback." }, { status: 503 });
