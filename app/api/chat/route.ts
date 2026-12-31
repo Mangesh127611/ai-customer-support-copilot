@@ -10,6 +10,14 @@ const MAX_REQUEST_BYTES = 16 * 1024;
 const MAX_MESSAGE_LENGTH = 2_000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function extractConciseWorkspaceAnswer(content: string, question: string): string | null {
+  if (!/policy|assistance|support|service/i.test(question)) return null;
+  const policyLine = content.split(/\r?\n/).find((line) => /^\s*support\s+policy\s*:/i.test(line));
+  if (!policyLine) return null;
+  const value = policyLine.replace(/^\s*support\s+policy\s*:\s*/i, "").trim();
+  return value || null;
+}
+
 async function readLimitedBody(request: Request): Promise<{ text: string; tooLarge: boolean }> {
   const contentLength = request.headers.get("content-length");
   if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BYTES) {
@@ -244,7 +252,7 @@ export async function POST(request: Request) {
       confidence = 85;
       escalated = false;
     } else if (workspaceAnswer) {
-      answer = workspaceAnswer.content;
+      answer = extractConciseWorkspaceAnswer(workspaceAnswer.content, message) ?? workspaceAnswer.content;
       sources = [workspaceAnswer.metadata?.title ?? "Workspace knowledge"];
       category = "Workspace Knowledge";
       confidence = 85;
