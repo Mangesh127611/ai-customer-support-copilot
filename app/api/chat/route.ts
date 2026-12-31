@@ -120,7 +120,7 @@ export async function POST(request: Request) {
     let conversationId = input.conversationId as string | undefined;
     if (conversationId) {
       const { data: existing, error } = await supabase
-        .from("conversations").select("id").eq("id", conversationId).single();
+        .from("conversations").select("id").eq("id", conversationId).eq("organization_id", profile.organization_id).single();
       if (error || !existing) {
         return NextResponse.json({ success: false, error: "Conversation not found." }, { status: 404 });
       }
@@ -298,7 +298,7 @@ export async function POST(request: Request) {
     }
 
     if (escalated) {
-      const { error } = await supabase.from("conversations").update({ status: "escalated" }).eq("id", conversationId);
+      const { error } = await supabase.from("conversations").update({ status: "escalated" }).eq("id", conversationId).eq("organization_id", profile.organization_id);
       if (error) console.error("Conversation escalation update failed:", error);
     }
 
