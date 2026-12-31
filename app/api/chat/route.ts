@@ -188,12 +188,21 @@ export async function POST(request: Request) {
       }
     }
 
-    // Put exact lexical matches first, then add semantic matches without duplicates.
+    // Remove generic support words from the relevance check. If a question contains
+    // a specific topic (for example, refund or cancellation), a chunk must mention
+    // at least one of those topic terms; matching only the word "policy" is not enough.
+    const genericSupportTerms = new Set(["support", "policy", "service", "assistance", "information", "help"]);
+    const topicTerms = uniqueTerms.filter((term) => !genericSupportTerms.has(term));
+
+    // Put exact lexical matches first, add semantic matches without duplicates,
+    // and discard semantically similar but topically unrelated workspace chunks.
     const seenChunkContent = new Set<string>();
     const workspaceMatches = [...fullTextMatches, ...semanticMatches].filter((item) => {
       if (seenChunkContent.has(item.content)) return false;
       seenChunkContent.add(item.content);
-      return true;
+      if (!topicTerms.length) return true;
+      const normalizedContent = item.content.toLowerCase();
+      return topicTerms.some((term) => normalizedContent.includes(term));
     });
 
     const results = retrieveKnowledge(message);
