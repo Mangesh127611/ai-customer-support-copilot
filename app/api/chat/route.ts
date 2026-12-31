@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { checkChatRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
-import { createQueryEmbedding } from "@/lib/embeddings";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 const MAX_MESSAGE_LENGTH = 2_000;
@@ -147,42 +146,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Could not save your message." }, { status: 503 });
     }
 
-    // Always run tenant-scoped full-text search, even when semantic search returns
-    // a weak or unrelated match. This prevents a semantic result from suppressing
-    // an exact keyword match in the workspace's own knowledge base.
-    type WorkspaceMatch = { content: string; metadata: { title?: string; chunk_index?: number } | null; similarity?: number };
-    let semanticMatches: WorkspaceMatch[] = [];
-    const queryEmbedding = await createQueryEmbedding(message);
-    if (queryEmbedding) {
-      const { data, error } = await supabase.rpc("match_knowledge_chunks", {
-        query_embedding: queryEmbedding,
-        match_count: 5,
-        filter_organization_id: profile.organization_id,
-      });
-      if (error) {
-        console.error("Semantic knowledge search failed; continuing with full-text search:", error);
-      } else {
-        semanticMatches = ((data ?? []) as WorkspaceMatch[]).filter(
-          (item) => typeof item.similarity === "number" && item.similarity >= 0.2,
-        );
-      }
-    }
+    // Fail closed on retrieval: use only an authenticated-tenant full-text query.
+    // Semantic RPC is intentionally disabled here until its database function and
+    // tenant isolation are independently verified in the deployed database.
+    type WorkspaceMatch = {
+      content: string;
+      metadata: { title?: string; chunk_index?: number } | null;
+      organization_id: string;
+    };
+    let fullTextMatches: WorkspaceMatch[] = [];
 
     const searchTerms = message.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
     const stopWords = new Set(["the", "and", "for", "are", "you", "your", "how", "what", "can", "does", "this", "that", "with", "from", "have", "has", "was", "were", "will"]);
     const uniqueTerms = [...new Set(searchTerms)].filter((term) => !stopWords.has(term)).slice(0, 8);
-    let fullTextMatches: WorkspaceMatch[] = [];
     if (uniqueTerms.length) {
       const { data, error } = await supabase
         .from("kb_chunks")
-        .select("content,metadata")
+        .select("content,metadata,organization_id,document:kb_documents!inner(organization_id)")
         .eq("organization_id", profile.organization_id)
+        .eq("document.organization_id", profile.organization_id)
         .textSearch("search_vector", uniqueTerms.join(" OR "), { type: "websearch", config: "english" })
         .limit(5);
       if (error) {
         console.error("Workspace full-text knowledge search failed:", error);
       } else {
-        fullTextMatches = (data ?? []) as WorkspaceMatch[];
+        // Reject any row whose chunk or parent document does not match the
+        // authenticated workspace, even if a database policy is misconfigured.
+        fullTextMatches = ((data ?? []) as WorkspaceMatch[]).filter(
+          (item) => item.organization_id === profile.organization_id,
+        );
       }
     }
 
@@ -195,7 +187,8 @@ export async function POST(request: Request) {
     // Put exact lexical matches first, add semantic matches without duplicates,
     // and discard semantically similar but topically unrelated workspace chunks.
     const seenChunkContent = new Set<string>();
-    const workspaceMatches = [...fullTextMatches, ...semanticMatches].filter((item) => {
+    const workspaceMatches = fullTextMatches.filter((item) => {
+      if (item.organization_id !== profile.organization_id) return false;
       if (seenChunkContent.has(item.content)) return false;
       seenChunkContent.add(item.content);
       if (!topicTerms.length) return true;
