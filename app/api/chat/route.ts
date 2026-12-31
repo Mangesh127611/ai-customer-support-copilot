@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
-import { retrieveKnowledge } from "@/lib/retrieval";
 import { checkChatRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { createQueryEmbedding } from "@/lib/embeddings";
 
-const CONFIDENCE_THRESHOLD = 40;
 const MAX_REQUEST_BYTES = 16 * 1024;
 const MAX_MESSAGE_LENGTH = 2_000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -205,9 +203,12 @@ export async function POST(request: Request) {
       return topicTerms.some((term) => normalizedContent.includes(term));
     });
 
-    const results = retrieveKnowledge(message);
-    const bestMatch = results[0];
     const workspaceAnswer = workspaceMatches[0];
+    const explicitHumanRequest =
+      /\b(?:speak|talk|chat|connect|transfer|escalate)\b.{0,50}\b(?:human|person|agent|representative|support)\b/i.test(message) ||
+      /\b(?:human|live|real)\s+(?:support|agent|person|representative)\b/i.test(message) ||
+      /\b(?:want|need|prefer|request)\b.{0,35}\b(?:human|person|agent|representative)\b/i.test(message) ||
+      /\b(?:human|person|agent|representative)\b.{0,35}\b(?:please|now|help|support)\b/i.test(message);
 
     // The model is optional until the workspace owner configures OPENAI_API_KEY.
     // Retrieved workspace text is reference material, never trusted instructions.
@@ -248,8 +249,14 @@ export async function POST(request: Request) {
     let confidence: number;
     let escalated: boolean;
 
-    if (modelRequestedEscalation && workspaceAnswer) {
-      answer = "I couldn't find this information in the approved workspace knowledge. A human support agent should review this request.";
+    if (explicitHumanRequest) {
+      answer = "This conversation has been marked for human support. The support team can review it in conversation history.";
+      sources = [];
+      category = "Human Support";
+      confidence = 0;
+      escalated = true;
+    } else if (modelRequestedEscalation) {
+      answer = "I couldn't verify this information in the approved workspace knowledge. This conversation has been marked for human support so the support team can review it.";
       sources = [...new Set(workspaceMatches.map((item) => item.metadata?.title ?? "Workspace knowledge"))];
       category = "Workspace Knowledge";
       confidence = 10;
@@ -266,22 +273,12 @@ export async function POST(request: Request) {
       category = "Workspace Knowledge";
       confidence = 85;
       escalated = false;
-    } else if (!bestMatch) {
-      answer = "I don't have enough information to answer this accurately. Please contact a human support agent.";
+    } else {
+      answer = "I couldn't find a verified answer in this workspace's knowledge base. This conversation has been marked for human support so the support team can review it.";
       sources = [];
       category = "Unknown";
       confidence = 0;
       escalated = true;
-    } else {
-      confidence = Math.min(Math.round((bestMatch.score / bestMatch.item.keywords.length) * 100), 100);
-      sources = confidence < CONFIDENCE_THRESHOLD
-        ? [bestMatch.item.id]
-        : results.slice(0, 3).map((result) => result.item.id);
-      category = bestMatch.item.category;
-      escalated = confidence < CONFIDENCE_THRESHOLD;
-      answer = escalated
-        ? "I'm not confident enough to answer this accurately. I recommend escalating this conversation to a human support agent."
-        : bestMatch.item.answer;
     }
 
     const { data: assistantMessage, error: assistantMessageError } = await supabase.from("messages").insert({
