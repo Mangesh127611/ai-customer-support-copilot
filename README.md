@@ -6,7 +6,7 @@ A multi-tenant AI customer-support workspace built with Next.js, TypeScript, Tai
 
 AI Customer Support Copilot is a configurable customer-support service for businesses that assist customers with services, subscriptions, appointments, onboarding, billing, account access, and general enquiries. It does not assume a physical-product catalogue or a specific industry.
 
-The application uses authenticated workspaces, tenant-scoped Postgres data, editable text knowledge documents, hybrid semantic and full-text retrieval, and optional OpenAI response generation grounded in the retrieved workspace content.
+The application uses authenticated workspaces, tenant-scoped Postgres data, editable text knowledge documents, hybrid semantic and full-text retrieval, and optional Ollama response generation grounded in the retrieved workspace content.
 
 The system provides:
 
@@ -38,14 +38,14 @@ The project is an extensible MVP demonstrating a secure, tenant-aware customer-s
 * Tenant-scoped conversation and message persistence
 * Tenant-scoped pasted-text and private .txt knowledge ingestion, chunking, and full-text search
 * Owner/admin knowledge document deletion
-* Optional grounded OpenAI response generation
+* Optional grounded Ollama response generation
 * Database-backed workspace analytics and response helpfulness feedback
 * Knowledge Base dashboard
 * Analytics dashboard
 * Responsive UI
 * Server-side API architecture
 * Supabase Auth, Postgres, and Row Level Security
-* Optional OpenAI chat completions
+* Optional Ollama chat completions
 * Production deployment with Vercel
 
 ## Current Supported Support Areas
@@ -66,7 +66,7 @@ The knowledge base can be extended with additional support intents and business 
 2. The chat API resolves the user and workspace from the server-side Supabase session.
 3. The question and response are stored against that workspace.
 4. The API searches only that workspace's approved knowledge chunks, preferring tenant-scoped semantic retrieval when embeddings are available and falling back to full-text search.
-5. If `OPENAI_API_KEY` is configured and workspace content matches, OpenAI generates a grounded response; otherwise a safe text/static fallback is used.
+5. If `OLLAMA_BASE_URL` is configured and workspace content matches, Ollama generates a grounded response; otherwise a safe text/static fallback is used.
 6. Low-confidence or unmatched questions are recommended for human escalation.
 7. Source labels, confidence, escalation state, and analytics events are persisted.
 
@@ -197,7 +197,7 @@ Signed-in workspace members can paste content or upload private plain-text `.txt
 
 ## Environment configuration
 
-The app requires the public Supabase project URL and publishable/anon key for authentication. Configure `OPENAI_API_KEY` on the server to enable grounded generative answers. Without it, the chat uses its safe fallback retrieval path. Never expose secret keys through `NEXT_PUBLIC_*` variables.
+The app requires the public Supabase project URL and publishable/anon key for authentication. Configure `OLLAMA_BASE_URL` and `OLLAMA_MODEL` on the server to enable grounded generative answers without a paid OpenAI chat API. The Ollama endpoint must be reachable from the deployed server; `localhost` on your personal PC will not work for Vercel production. Without Ollama configured, the chat uses its safe knowledge-retrieval fallback. `OPENAI_API_KEY` remains optional for embeddings only. Never expose secret keys through `NEXT_PUBLIC_*` variables.
 
 ## Analytics
 
@@ -234,7 +234,7 @@ The limit is a basic per-IP abuse control, not a substitute for authentication, 
 
 * Knowledge ingestion supports pasted text and .txt uploads; PDF and office-file extraction are not implemented.
 * Semantic retrieval requires applying `supabase/migrations/202612290003_semantic_knowledge_search.sql`; older knowledge chunks need to be re-uploaded to receive embeddings. Full-text search remains the fallback.
-* Generative responses require a configured server-side OpenAI key and matching workspace knowledge.
+* Generative responses require a reachable Ollama endpoint (`OLLAMA_BASE_URL`), an installed model (`OLLAMA_MODEL`), and matching workspace knowledge.
 * Customer/order APIs, external CRM/helpdesk integrations, and live agent handoff are not implemented.
 * Cross-tenant isolation still needs verification with two independently confirmed user accounts; RLS being enabled alone is not proof of complete isolation.
 * Production rollout remains gated on security review, integration testing, and explicit release approval.
