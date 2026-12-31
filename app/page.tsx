@@ -31,6 +31,7 @@ export default function Home() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryConversation[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [feedbackSavingFor, setFeedbackSavingFor] = useState<string | null>(null);
 
   const loadHistory = useCallback(async () => {
@@ -69,6 +70,7 @@ export default function Home() {
 
   function openConversation(item: HistoryConversation) {
     if (loading) return;
+    setHistoryOpen(false);
     setConversationId(item.id);
     setMessages(item.messages.map((message) => ({
       id: message.id,
@@ -81,6 +83,7 @@ export default function Home() {
   }
 
   function startNewChat() {
+    setHistoryOpen(false);
     setMessages([]);
     setMessage("");
     setConversationId(null);
@@ -301,7 +304,7 @@ export default function Home() {
 
         <section className="flex min-w-0 flex-1 flex-col">
 
-          <header className="flex items-center justify-between border-b border-slate-800 bg-slate-950/80 px-6 py-5">
+          <header className="flex items-center justify-between border-b border-slate-800 bg-slate-950/80 px-4 py-4 sm:px-6 sm:py-5">
 
             <div>
               <h2 className="text-lg font-semibold">
@@ -313,12 +316,47 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 rounded-full border border-green-900/50 bg-green-950/30 px-3 py-1.5 text-xs text-green-400">
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => { setHistoryOpen(true); void loadHistory(); }}
+                aria-label="Open conversation history"
+                className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-800 md:hidden">
+                History
+              </button>
+              <div className="flex items-center gap-2 rounded-full border border-green-900/50 bg-green-950/30 px-3 py-1.5 text-xs text-green-400">
               <span className="h-2 w-2 rounded-full bg-green-400" />
-              Online
+                Online
+              </div>
             </div>
 
           </header>
+
+          {historyOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-950/95 p-5 md:hidden" role="dialog" aria-modal="true" aria-label="Conversation history">
+              <div className="mx-auto flex h-full max-w-lg flex-col">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">History</h2>
+                    <p className="mt-1 text-xs text-slate-500">Your recent workspace conversations</p>
+                  </div>
+                  <button type="button" onClick={() => setHistoryOpen(false)} aria-label="Close history"
+                    className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800">Close</button>
+                </div>
+                <div className="flex-1 space-y-2 overflow-y-auto py-4">
+                  {historyLoading ? <p className="text-sm text-slate-400">Loading history...</p> :
+                    history.length === 0 ? <p className="text-sm text-slate-400">No saved conversations yet.</p> :
+                    history.map((item) => (
+                      <button type="button" key={item.id} onClick={() => openConversation(item)} disabled={loading}
+                        className={`w-full rounded-xl border border-slate-800 px-4 py-3 text-left transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50 ${conversationId === item.id ? "bg-slate-900 text-white" : "text-slate-300"}`}>
+                        <span className="block truncate text-sm">{item.messages[item.messages.length - 1]?.content ?? "New conversation"}</span>
+                        <span className="mt-1 block text-xs text-slate-500">{new Date(item.created_at).toLocaleString()} · {item.status}</span>
+                      </button>
+                    ))}
+                </div>
+                <button type="button" onClick={() => void loadHistory()} disabled={historyLoading}
+                  className="rounded-xl border border-slate-700 px-4 py-3 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50">Refresh history</button>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-1 flex-col p-4 sm:p-6">
 
