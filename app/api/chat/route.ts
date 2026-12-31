@@ -168,7 +168,7 @@ export async function POST(request: Request) {
           .from("kb_chunks")
           .select("content,metadata")
           .eq("organization_id", profile.organization_id)
-          .textSearch("content", uniqueTerms.join(" | "), { type: "websearch", config: "english" })
+          .textSearch("search_vector", uniqueTerms.join(" OR "), { type: "websearch", config: "english" })
           .limit(5);
         if (error) {
           console.error("Workspace knowledge search failed:", error);
