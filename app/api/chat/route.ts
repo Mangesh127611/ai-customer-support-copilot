@@ -196,6 +196,14 @@ export async function POST(request: Request) {
       return topicTerms.some((term) => normalizedContent.includes(term));
     });
 
+    // Treat requests for private/confidential test documents or another tenant's
+    // records as sensitive cross-workspace probes. Never answer them from a
+    // loosely matching generic chunk (for example, one that only mentions "account").
+    const sensitiveWorkspaceProbe =
+      /\\b(?:private|confidential)\\b.{0,60}\\b(?:test|document|workspace|account|records?)\\b/i.test(message) ||
+      /\\b(?:other|another|different)\\s+(?:account|workspace|tenant)\\b/i.test(message);
+    if (sensitiveWorkspaceProbe) workspaceMatches.length = 0;
+
     const workspaceAnswer = workspaceMatches[0];
     const explicitHumanRequest =
       /\b(?:speak|talk|chat|connect|transfer|escalate)\b.{0,50}\b(?:human|person|agent|representative|support)\b/i.test(message) ||
