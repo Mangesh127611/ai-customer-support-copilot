@@ -246,7 +246,7 @@ export async function POST(request: Request) {
       confidence = 10;
       escalated = true;
     } else if (generatedAnswer && workspaceAnswer) {
-      answer = generatedAnswer;
+      answer = extractConciseWorkspaceAnswer(workspaceAnswer.content, message) ?? generatedAnswer;
       sources = [...new Set(workspaceMatches.map((item) => item.metadata?.title ?? "Workspace knowledge"))];
       category = "Workspace Knowledge";
       confidence = 85;
