@@ -263,7 +263,7 @@ export async function POST(request: Request) {
               ? content.map((part) => part.text ?? "").join("").trim()
               : "";
         } else if (process.env.OLLAMA_BASE_URL) {
-          const baseUrl = process.env.OLLAMA_BASE_URL.replace(/\\/+$/, "");
+          const baseUrl = process.env.OLLAMA_BASE_URL.replace(/\/+$/, "");
           const response = await fetch(`${baseUrl}/api/chat`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
