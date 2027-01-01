@@ -221,7 +221,7 @@ export async function POST(request: Request) {
           .map((item, index) => `[Source ${index + 1}: ${item.metadata?.title ?? "Workspace knowledge"}]\n${item.content}`)
           .join("\n\n")
           .slice(0, 12_000);
-        const baseUrl = process.env.OLLAMA_BASE_URL.replace(/\\/+$/, "");
+        const baseUrl = process.env.OLLAMA_BASE_URL.replace(/\/+$/, "");
         const response = await fetch(`${baseUrl}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
